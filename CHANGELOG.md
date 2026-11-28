@@ -10,3 +10,6 @@ exception value that changed on a pin bump.
 ### Added
 
 - `new/0`, with laws `new_matches_list` and `new_preserves_valid`.
+- `cons/2`, `hd/1`, `tl/1`, `length/1`, `to_list/1`, `from_list/1`, with 16
+  verified laws, including `equal_iff_elements_equal` (`=:=` on skew lists
+  is element-wise `=:=`).

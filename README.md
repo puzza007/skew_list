@@ -7,7 +7,9 @@ order follows `lists`. Every exported function has laws comparing it with
 the equivalent plain-list operation, and those laws are proved in Lean 4
 with [Lynx](https://github.com/josevalim/lynx).
 
-> Status: in development. Only `new/0` is exported so far.
+> Status: in development. Tier 1 core is exported: `new/0`, `cons/2`, `hd/1`,
+> `tl/1`, `length/1`, `to_list/1`, `from_list/1`. `nth/2`, `update/3` and
+> `nthtail/2` come next.
 
 ## Why
 
@@ -23,6 +25,15 @@ with [Lynx](https://github.com/josevalim/lynx).
 | Function | Cost | Same result as |
 | :-- | :-- | :-- |
 | `new() -> S` | O(1) | `[]` |
+| `cons(X, S) -> S` | O(1) | `[X \| L]` |
+| `hd(S) -> X` | O(1) | `erlang:hd/1` |
+| `tl(S) -> S` | O(1) | `erlang:tl/1` |
+| `length(S) -> N` | O(1) | `erlang:length/1` |
+| `to_list(S) -> L` | O(n) | the elements in order |
+| `from_list(L) -> S` | O(length(L)) | the elements of `L`; `badarg` as `erlang:length/1` |
+
+Two skew lists are `=:=` exactly when their elements are, position by
+position: every length has exactly one shape.
 
 ## What is proven
 

@@ -8,6 +8,9 @@ order follows `lists`.
 """.
 
 -compile({no_auto_import, [length/1, hd/1, tl/1]}).
+%% hd/1 and tl/1 call erlang:hd/1 and erlang:tl/1 on [] on purpose, so an
+%% empty skew list raises the BIF's own badarg.
+-dialyzer({no_fail_call, [hd/1, tl/1]}).
 
 -export([new/0, cons/2, hd/1, tl/1, length/1, to_list/1, from_list/1]).
 -export_type([skew_list/0, skew_list/1]).

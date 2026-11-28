@@ -309,7 +309,21 @@ exact SkewProofs.is_valid_encode _ (SkewModel.SkewList.fromList_valid xs)
 }).
 -proof(
     ~"""
-sorry
+simp only [«equal_iff_elements_equal_requires/2», Lynx.Term.true] at requires
+rw [Lynx.Except.andAlso_eq_true] at requires
+obtain ⟨r1, r2⟩ := requires
+obtain ⟨m1, hv1, rfl⟩ := SkewProofs.is_valid_sound _ r1
+obtain ⟨m2, hv2, rfl⟩ := SkewProofs.is_valid_sound _ r2
+have key := SkewProofs.exactEq_encode m1 m2 hv1 hv2
+simp only [«equal_iff_elements_equal_ensures/2», bind, Except.bind, SkewProofs.elements_encode _ hv1.1,
+  SkewProofs.elements_encode _ hv2.1]
+by_cases hc : SkewProofs.ExactEq (SkewProofs.encodeList m1.toList) (SkewProofs.encodeList m2.toList)
+· have hs := key.mpr hc
+  simp only [SkewProofs.ExactEq] at hc hs
+  simp [Erlang.erlang.«=:=/2», hc, hs]
+· have hs : ¬ SkewProofs.ExactEq (SkewProofs.encode m1) (SkewProofs.encode m2) := fun h => hc (key.mp h)
+  simp only [SkewProofs.ExactEq] at hc hs
+  simp [Erlang.erlang.«=:=/2», hc, hs]
 """
 ).
 

@@ -21,7 +21,7 @@ defmodule Verify do
 
   # Layer 1 files, in load order, then the Layer 2 prelude.
   @layer1 ~w(Tree Errors SkewList Oracles Ops Correct Sizes Valid)
-  @postludes ~w(LawHelpers OracleLinks Refinement)
+  @postludes ~w(LawHelpers OracleLinks Refinement Equality)
 
   def main(args) do
     unpinned? = "--allow-unpinned" in args

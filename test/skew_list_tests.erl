@@ -8,6 +8,53 @@ new_shape_test() ->
 new_is_valid_test() ->
     ?assert(skew_list_laws:is_valid(skew_list:new())).
 
+golden_shapes_test_() ->
+    Cases = [
+        {0, {skew_list, 0, []}},
+        {1, {skew_list, 1, [{1, 1}]}},
+        {2, {skew_list, 2, [{1, 1}, {1, 2}]}},
+        {3, {skew_list, 3, [{3, {1, 2, 3}}]}},
+        {4, {skew_list, 4, [{1, 1}, {3, {2, 3, 4}}]}},
+        {7, {skew_list, 7, [{7, {1, {2, 3, 4}, {5, 6, 7}}}]}},
+        {8, {skew_list, 8, [{1, 1}, {7, {2, {3, 4, 5}, {6, 7, 8}}}]}},
+        {15,
+            {skew_list, 15, [{15, {1, {2, {3, 4, 5}, {6, 7, 8}}, {9, {10, 11, 12}, {13, 14, 15}}}}]}}
+    ],
+    [?_assertEqual(Shape, skew_list:from_list(lists:seq(1, N))) || {N, Shape} <- Cases].
+
+%% A 3-tuple element in a size-1 slot is an element, not a node.
+tuple_element_test() ->
+    S = skew_list:from_list([{a, b, c}, {d, e, f}]),
+    ?assertEqual({a, b, c}, skew_list:hd(S)),
+    ?assertEqual([{a, b, c}, {d, e, f}], skew_list:to_list(S)),
+    ?assertEqual([{d, e, f}], skew_list:to_list(skew_list:tl(S))).
+
+empty_raises_bif_badarg_test() ->
+    ?assertError(badarg, skew_list:hd(skew_list:new())),
+    ?assertError(badarg, skew_list:tl(skew_list:new())).
+
+from_list_improper_test() ->
+    ?assertError(badarg, skew_list:from_list([a | b])),
+    ?assertError(badarg, skew_list:from_list(foo)).
+
+non_skew_input_test_() ->
+    [
+        ?_assertError(function_clause, skew_list:cons(x, [])),
+        ?_assertError(function_clause, skew_list:hd([a])),
+        ?_assertError(function_clause, skew_list:tl([a])),
+        ?_assertError(function_clause, skew_list:length([a])),
+        ?_assertError(function_clause, skew_list:to_list([a]))
+    ].
+
+%% CUJ 2: older versions stay valid.
+persistence_test() ->
+    S0 = skew_list:from_list(lists:seq(1, 1000)),
+    S1 = skew_list:cons(0, S0),
+    S2 = skew_list:tl(S0),
+    ?assertEqual(lists:seq(1, 1000), skew_list:to_list(S0)),
+    ?assertEqual([0 | lists:seq(1, 1000)], skew_list:to_list(S1)),
+    ?assertEqual(lists:seq(2, 1000), skew_list:to_list(S2)).
+
 %% Every entry in the frozen table raises its value on every release.
 frozen_exceptions_test_() ->
     [
