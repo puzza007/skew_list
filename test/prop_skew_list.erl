@@ -197,6 +197,26 @@ prop_map_call_order() ->
         fun(F, S) -> skew_list:to_list(skew_list:map(F, S)) end,
         fun lists:map/2
     ).
+%% Records each call and returns Default, except at Stop: the decisive value
+%% (not Default), a non-boolean, or a raise.
+recorder_bool(Default) ->
+    fun(Stop, Class) ->
+        fun(X) ->
+            put(trace, [X | get(trace)]),
+            case {X =:= Stop, Class} of
+                {true, decide} -> not Default;
+                {true, bad} -> 'maybe';
+                {true, _} -> erlang:raise(Class, {stop, X}, []);
+                {false, _} -> Default
+            end
+        end
+    end.
+
+prop_all_call_order() ->
+    call_order(recorder_bool(true), [decide, bad | ?RAISES], fun skew_list:all/2, fun lists:all/2).
+prop_any_call_order() ->
+    call_order(recorder_bool(false), [decide, bad | ?RAISES], fun skew_list:any/2, fun lists:any/2).
+
 prop_filter_call_order() ->
     call_order(
         fun recorder_pred/2,
@@ -226,6 +246,13 @@ prop_last_raises_like_lists() -> ?FORALL(S, skew(), pinned_law(last_raises_like_
 
 prop_member_matches_lists() ->
     ?FORALL({X, S}, {elem(), skew()}, law(member_matches_lists, [X, S])).
+
+prop_all_matches_lists() -> ?FORALL({F, S}, {pred(), skew()}, law(all_matches_lists, [F, S])).
+prop_all_raises_like_lists() ->
+    ?FORALL({F, S}, {pred(), skew()}, pinned_law(all_raises_like_lists, [F, S])).
+prop_any_matches_lists() -> ?FORALL({F, S}, {pred(), skew()}, law(any_matches_lists, [F, S])).
+prop_any_raises_like_lists() ->
+    ?FORALL({F, S}, {pred(), skew()}, pinned_law(any_raises_like_lists, [F, S])).
 
 prop_append_matches_lists() ->
     ?FORALL({S1, S2}, {skew(), skew()}, law(append_matches_lists, [S1, S2])).

@@ -12,6 +12,11 @@ exception value that changed on a pin bump.
 - `last/1`, O(log n), with laws `last_matches_lists` and
   `last_raises_like_lists`.
 - `member/2`, with law `member_matches_lists`.
+- `all/2` and `any/2`, stopping at the first decisive element, with laws
+  `all_matches_lists`, `all_raises_like_lists`, `any_matches_lists` and
+  `any_raises_like_lists`, and the lemmas `all_agrees` and `any_agrees` for
+  every deterministic predicate. A non-boolean result raises
+  `{case_clause, V}`, as `lists` does.
 
 ### Changed
 

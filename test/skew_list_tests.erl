@@ -55,7 +55,9 @@ non_skew_input_test_() ->
         ?_assertError(function_clause, skew_list:map(fun(X) -> X end, [a])),
         ?_assertError(function_clause, skew_list:filter(fun(X) -> X end, [a])),
         ?_assertError(function_clause, skew_list:last([a])),
-        ?_assertError(function_clause, skew_list:member(a, [a]))
+        ?_assertError(function_clause, skew_list:member(a, [a])),
+        ?_assertError(function_clause, skew_list:all(fun is_atom/1, [a])),
+        ?_assertError(function_clause, skew_list:any(fun is_atom/1, [a]))
     ].
 
 %% CUJ 2: older versions stay valid.
@@ -216,3 +218,21 @@ member_test_() ->
             ?_assertNot(skew_list:member(1.0, S)),
             ?_assertNot(skew_list:member(x, skew_list:new()))
         ].
+
+all_any_test_() ->
+    S = skew_list:from_list(lists:seq(1, 20)),
+    E = skew_list:new(),
+    Maybe = fun skew_list_laws:sample_maybe/1,
+    [
+        ?_assert(skew_list:all(fun is_integer/1, S)),
+        ?_assertNot(skew_list:all(fun(X) -> X < 20 end, S)),
+        ?_assert(skew_list:all(fun is_atom/1, E)),
+        ?_assert(skew_list:any(fun(X) -> X =:= 20 end, S)),
+        ?_assertNot(skew_list:any(fun is_atom/1, S)),
+        ?_assertNot(skew_list:any(fun is_integer/1, E)),
+        ?_assertError(function_clause, skew_list:all(not_a_fun, E)),
+        ?_assertError(function_clause, skew_list:any(fun(X, _) -> X end, E)),
+        %% Pinned on OTP 29.1.3.
+        ?_assertError({case_clause, 'maybe'}, skew_list:all(Maybe, S)),
+        ?_assertError({case_clause, 'maybe'}, skew_list:any(Maybe, S))
+    ].

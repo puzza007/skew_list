@@ -30,7 +30,9 @@ order follows `lists`.
     map/2,
     filter/2,
     last/1,
-    member/2
+    member/2,
+    all/2,
+    any/2
 ]).
 -export_type([skew_list/0, skew_list/1]).
 
@@ -352,6 +354,51 @@ member_tree(X, 1, Y) ->
     X =:= Y;
 member_tree(X, W, {Y, L, R}) ->
     X =:= Y orelse member_tree(X, W div 2, L) orelse member_tree(X, W div 2, R).
+
+-doc """
+Returns `true` if `Pred(X)` is `true` for every element `X` of `S`, as
+`lists:all/2` does, calling `Pred` from the first element and stopping at
+the first `false`. O(n) calls to `Pred`.
+
+Raises `function_clause` when `Pred` is not a fun of arity 1, even for an
+empty list, and `{case_clause, V}` when `Pred` returns a non-boolean `V`.
+""".
+-spec all(fun((T) -> boolean()), skew_list(T)) -> boolean().
+all(Pred, #skew_list{trees = Trees}) when is_function(Pred, 1) -> all_spine(Pred, Trees).
+
+all_spine(_Pred, []) -> true;
+all_spine(Pred, [{W, T} | Rest]) -> all_tree(Pred, W, T) andalso all_spine(Pred, Rest).
+
+all_tree(Pred, 1, X) ->
+    bool(Pred(X));
+all_tree(Pred, W, {X, L, R}) ->
+    bool(Pred(X)) andalso all_tree(Pred, W div 2, L) andalso all_tree(Pred, W div 2, R).
+
+-doc """
+Returns `true` if `Pred(X)` is `true` for some element `X` of `S`, as
+`lists:any/2` does, calling `Pred` from the first element and stopping at
+the first `true`. O(n) calls to `Pred`.
+
+Raises `function_clause` when `Pred` is not a fun of arity 1, even for an
+empty list, and `{case_clause, V}` when `Pred` returns a non-boolean `V`.
+""".
+-spec any(fun((T) -> boolean()), skew_list(T)) -> boolean().
+any(Pred, #skew_list{trees = Trees}) when is_function(Pred, 1) -> any_spine(Pred, Trees).
+
+any_spine(_Pred, []) -> false;
+any_spine(Pred, [{W, T} | Rest]) -> any_tree(Pred, W, T) orelse any_spine(Pred, Rest).
+
+any_tree(Pred, 1, X) ->
+    bool(Pred(X));
+any_tree(Pred, W, {X, L, R}) ->
+    bool(Pred(X)) orelse any_tree(Pred, W div 2, L) orelse any_tree(Pred, W div 2, R).
+
+%% A predicate result: raises {case_clause, V} for a non-boolean, as lists does.
+bool(V) ->
+    case V of
+        true -> true;
+        false -> false
+    end.
 
 %% Builds from the end so every cons keeps the canonical shape.
 from_list_rev([], S) -> S;

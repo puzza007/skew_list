@@ -92,6 +92,18 @@ laws and functions up by the same name and arity.
     last_raises_like_lists_ensures/1,
     member_matches_lists_requires/2,
     member_matches_lists_ensures/2,
+    all_matches_lists_requires/2,
+    all_matches_lists_ensures/2,
+    all_raises_like_lists_requires/2,
+    all_raises_like_lists_ensures/2,
+    all_returns/2,
+    all_finishes/2,
+    any_matches_lists_requires/2,
+    any_matches_lists_ensures/2,
+    any_raises_like_lists_requires/2,
+    any_raises_like_lists_ensures/2,
+    any_returns/2,
+    any_finishes/2,
     obs_samples_reachable_ensures/0,
     foldl_returns/3,
     foldl_finishes/3,
@@ -695,6 +707,88 @@ exact Erlang.erlang.«=:=/2_self» _
 """
 ).
 
+-law(#{
+    name => {all_matches_lists, [f, s]},
+    requires => all_matches_lists_requires,
+    ensures => all_matches_lists_ensures
+}).
+-proof(
+    ~"""
+apply_law_intro «all_matches_lists_requires/2»
+simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «all_returns/2»] at hret
+cases hl : Erlang.lists.«all/2» D f (SkewProofs.encodeList m.toList) with
+| ok v =>
+  simp only [«all_matches_lists_ensures/2», bind, Except.bind, SkewProofs.all_agrees D f m hm, hl,
+    SkewProofs.elements_encode _ hm.1]
+  exact Erlang.erlang.«=:=/2_self» _
+| error e =>
+  rw [hl] at hret
+  cases e <;> simp [Lynx.Except.tryWith, pure, Except.pure] at hret
+"""
+).
+
+-law(#{
+    name => {all_raises_like_lists, [f, s]},
+    requires => all_raises_like_lists_requires,
+    ensures => all_raises_like_lists_ensures
+}).
+-proof(
+    ~"""
+apply_law_intro «all_raises_like_lists_requires/2»
+simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «all_finishes/2»] at hret
+simp only [«all_raises_like_lists_ensures/2», bind, Except.bind, SkewProofs.all_agrees D f m hm,
+  SkewProofs.elements_encode _ hm.1]
+cases hl : Erlang.lists.«all/2» D f (SkewProofs.encodeList m.toList) with
+| ok v => simp only [Lynx.Except.tryWith]; exact Erlang.erlang.«=:=/2_self» _
+| error e =>
+  rw [hl] at hret
+  cases e with
+  | exhausted => simp [Lynx.Except.tryWith] at hret
+  | _ => simp only [Lynx.Except.tryWith]; exact Erlang.erlang.«=:=/2_self» _
+"""
+).
+
+-law(#{
+    name => {any_matches_lists, [f, s]},
+    requires => any_matches_lists_requires,
+    ensures => any_matches_lists_ensures
+}).
+-proof(
+    ~"""
+apply_law_intro «any_matches_lists_requires/2»
+simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «any_returns/2»] at hret
+cases hl : Erlang.lists.«any/2» D f (SkewProofs.encodeList m.toList) with
+| ok v =>
+  simp only [«any_matches_lists_ensures/2», bind, Except.bind, SkewProofs.any_agrees D f m hm, hl,
+    SkewProofs.elements_encode _ hm.1]
+  exact Erlang.erlang.«=:=/2_self» _
+| error e =>
+  rw [hl] at hret
+  cases e <;> simp [Lynx.Except.tryWith, pure, Except.pure] at hret
+"""
+).
+
+-law(#{
+    name => {any_raises_like_lists, [f, s]},
+    requires => any_raises_like_lists_requires,
+    ensures => any_raises_like_lists_ensures
+}).
+-proof(
+    ~"""
+apply_law_intro «any_raises_like_lists_requires/2»
+simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «any_finishes/2»] at hret
+simp only [«any_raises_like_lists_ensures/2», bind, Except.bind, SkewProofs.any_agrees D f m hm,
+  SkewProofs.elements_encode _ hm.1]
+cases hl : Erlang.lists.«any/2» D f (SkewProofs.encodeList m.toList) with
+| ok v => simp only [Lynx.Except.tryWith]; exact Erlang.erlang.«=:=/2_self» _
+| error e =>
+  rw [hl] at hret
+  cases e with
+  | exhausted => simp [Lynx.Except.tryWith] at hret
+  | _ => simp only [Lynx.Except.tryWith]; exact Erlang.erlang.«=:=/2_self» _
+"""
+).
+
 -law(#{name => {obs_samples_reachable, []}, ensures => obs_samples_reachable_ensures}).
 -proof(
     ~"""
@@ -1154,6 +1248,38 @@ last_raises_like_lists_ensures(S) ->
 member_matches_lists_requires(_X, S) -> is_valid(S).
 member_matches_lists_ensures(X, S) -> skew_list:member(X, S) =:= lists:member(X, elements(S)).
 
+all_matches_lists_requires(F, S) -> is_valid(S) andalso all_returns(F, elements(S)).
+all_matches_lists_ensures(F, S) -> skew_list:all(F, S) =:= lists:all(F, elements(S)).
+
+all_raises_like_lists_requires(F, S) -> is_valid(S) andalso all_finishes(F, elements(S)).
+all_raises_like_lists_ensures(F, S) ->
+    (try skew_list:all(F, S) of
+        V -> {ok, V}
+    catch
+        C:R -> {C, R}
+    end) =:=
+        (try lists:all(F, elements(S)) of
+            V -> {ok, V}
+        catch
+            C:R -> {C, R}
+        end).
+
+any_matches_lists_requires(F, S) -> is_valid(S) andalso any_returns(F, elements(S)).
+any_matches_lists_ensures(F, S) -> skew_list:any(F, S) =:= lists:any(F, elements(S)).
+
+any_raises_like_lists_requires(F, S) -> is_valid(S) andalso any_finishes(F, elements(S)).
+any_raises_like_lists_ensures(F, S) ->
+    (try skew_list:any(F, S) of
+        V -> {ok, V}
+    catch
+        C:R -> {C, R}
+    end) =:=
+        (try lists:any(F, elements(S)) of
+            V -> {ok, V}
+        catch
+            C:R -> {C, R}
+        end).
+
 obs_samples_reachable_ensures() -> erlang:length(samples()) =:= 8.
 
 equal_iff_elements_equal_requires(S1, S2) -> is_valid(S1) andalso is_valid(S2).
@@ -1289,6 +1415,38 @@ filter_returns(F, L) ->
 -doc "Oracle helper: whether `lists:filter/2` returns or raises on this input.".
 filter_finishes(F, L) ->
     try lists:filter(F, L) of
+        _ -> true
+    catch
+        _:_ -> true
+    end.
+
+-doc "Oracle helper: whether `lists:all/2` returns on this input.".
+all_returns(F, L) ->
+    try lists:all(F, L) of
+        _ -> true
+    catch
+        _:_ -> false
+    end.
+
+-doc "Oracle helper: whether `lists:all/2` returns or raises on this input.".
+all_finishes(F, L) ->
+    try lists:all(F, L) of
+        _ -> true
+    catch
+        _:_ -> true
+    end.
+
+-doc "Oracle helper: whether `lists:any/2` returns on this input.".
+any_returns(F, L) ->
+    try lists:any(F, L) of
+        _ -> true
+    catch
+        _:_ -> false
+    end.
+
+-doc "Oracle helper: whether `lists:any/2` returns or raises on this input.".
+any_finishes(F, L) ->
+    try lists:any(F, L) of
         _ -> true
     catch
         _:_ -> true
