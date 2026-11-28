@@ -5,6 +5,9 @@
 # rebar3 is an escript that runs on whichever `escript` comes first. MIX_HOME
 # and MIX_ARCHIVES are reset too: mise sets them per Elixir install, and a
 # shell started under another Elixir would load that version's Hex.
+# REBAR_GLOBAL_CONFIG_DIR points at an empty directory: the user's global
+# rebar3 plugins are compiled for whatever OTP last built them and fail to
+# load here; this project declares its own plugins.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 bins=""
@@ -12,5 +15,8 @@ for tool in erl rebar3 elixir; do
   bins="$bins$(dirname "$(mise which "$tool")"):"
 done
 mix_home="$(dirname "$(dirname "$(mise which elixir)")")/.mix"
+global_config="$(pwd)/_build/rebar3_global"
 cd - >/dev/null
-PATH="$bins$PATH" MIX_HOME="$mix_home" MIX_ARCHIVES="$mix_home/archives" exec "$@"
+mkdir -p "$global_config"
+PATH="$bins$PATH" MIX_HOME="$mix_home" MIX_ARCHIVES="$mix_home/archives" \
+  REBAR_GLOBAL_CONFIG_DIR="$global_config" exec "$@"
