@@ -56,7 +56,7 @@ Adds `X` at the front, as `[X | L]` does. O(1).
 """.
 -spec cons(T, skew_list(T)) -> skew_list(T).
 cons(X, #skew_list{len = Len, trees = [{W, T1}, {W, T2} | Rest]}) ->
-    #skew_list{len = Len + 1, trees = [{1 + W + W, {X, T1, T2}} | Rest]};
+    #skew_list{len = Len + 1, trees = [{2 * W + 1, {X, T1, T2}} | Rest]};
 cons(X, #skew_list{len = Len, trees = Trees}) ->
     #skew_list{len = Len + 1, trees = [{1, X} | Trees]}.
 
@@ -107,12 +107,11 @@ nth_tree(1, 0, X) ->
     X;
 nth_tree(_W, 0, {X, _L, _R}) ->
     X;
-nth_tree(W, I, {_X, L, R}) ->
+nth_tree(W, I, {_X, L, _R}) when I =< W div 2 ->
+    nth_tree(W div 2, I - 1, L);
+nth_tree(W, I, {_X, _L, R}) ->
     Half = W div 2,
-    case I =< Half of
-        true -> nth_tree(Half, I - 1, L);
-        false -> nth_tree(Half, I - 1 - Half, R)
-    end.
+    nth_tree(Half, I - 1 - Half, R).
 
 -doc """
 Returns `S` with the element at 1-based position `N` replaced by `X`.
@@ -132,12 +131,11 @@ update_tree(1, 0, X, _Y) ->
     X;
 update_tree(_W, 0, X, {_Y, L, R}) ->
     {X, L, R};
+update_tree(W, I, X, {Y, L, R}) when I =< W div 2 ->
+    {Y, update_tree(W div 2, I - 1, X, L), R};
 update_tree(W, I, X, {Y, L, R}) ->
     Half = W div 2,
-    case I =< Half of
-        true -> {Y, update_tree(Half, I - 1, X, L), R};
-        false -> {Y, L, update_tree(Half, I - 1 - Half, X, R)}
-    end.
+    {Y, L, update_tree(Half, I - 1 - Half, X, R)}.
 
 -doc """
 Returns `S` without its first `N` elements. O(log n).
@@ -159,12 +157,12 @@ drop_trees(K, [{W, T} | Rest]) -> drop_tree(W, K, T, Rest).
 
 drop_tree(W, 0, T, Rest) ->
     [{W, T} | Rest];
+drop_tree(W, K, {_X, _L, R}, Rest) when K > W div 2 ->
+    Half = W div 2,
+    drop_tree(Half, K - 1 - Half, R, Rest);
 drop_tree(W, K, {_X, L, R}, Rest) ->
     Half = W div 2,
-    case K - 1 >= Half of
-        true -> drop_tree(Half, K - 1 - Half, R, Rest);
-        false -> drop_tree(Half, K - 1, L, [{Half, R} | Rest])
-    end.
+    drop_tree(Half, K - 1, L, [{Half, R} | Rest]).
 
 -doc """
 Returns the elements as a plain list, in order. O(n).
@@ -189,7 +187,7 @@ Raises `badarg` when `L` is not a proper list, as `erlang:length/1` does.
 -spec from_list([T]) -> skew_list(T).
 from_list(L) ->
     _ = erlang:length(L),
-    from_list_rev(lists_reverse(L, []), new()).
+    from_list_rev(reverse_onto(L, []), new()).
 
 -doc """
 Returns a skew list holding the elements of `S` in reverse order, as
@@ -204,7 +202,7 @@ as `lists:append/2` does for plain lists. O(length(S1)).
 """.
 -spec append(skew_list(T), skew_list(T)) -> skew_list(T).
 append(#skew_list{} = S1, #skew_list{} = S2) ->
-    from_list_rev(lists_reverse(to_list(S1), []), S2).
+    from_list_rev(reverse_onto(to_list(S1), []), S2).
 
 -doc """
 Folds `F` over the elements of `S` from first to last, as `lists:foldl/3`
@@ -327,6 +325,6 @@ filter_keep(V, _X, _Kept) -> error({bad_filter, V}).
 from_list_rev([], S) -> S;
 from_list_rev([X | Rest], S) -> from_list_rev(Rest, cons(X, S)).
 
-%% Local reverse: this module calls no lists functions.
-lists_reverse([], Acc) -> Acc;
-lists_reverse([X | Rest], Acc) -> lists_reverse(Rest, [X | Acc]).
+%% Reverses the list onto Acc; local because this module calls no lists functions.
+reverse_onto([], Acc) -> Acc;
+reverse_onto([X | Rest], Acc) -> reverse_onto(Rest, [X | Acc]).
