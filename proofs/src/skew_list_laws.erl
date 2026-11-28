@@ -484,7 +484,7 @@ obtain ⟨r1, r2⟩ := requires
 obtain ⟨m1, hv1, rfl⟩ := SkewProofs.is_valid_sound _ r1
 obtain ⟨m2, hv2, rfl⟩ := SkewProofs.is_valid_sound _ r2
 have hsp := SkewModel.SkewList.append_spec m1 hv2
-simp only [«append_matches_lists_ensures/2», SkewProofs.append_refines _ _ hv1.1, bind, Except.bind,
+simp only [«append_matches_lists_ensures/2», SkewProofs.append_refines _ _ hv1 hv2, bind, Except.bind,
   SkewProofs.elements_encode _ hsp.1.1, SkewProofs.elements_encode _ hv1.1, SkewProofs.elements_encode _ hv2.1,
   SkewProofs.append_link, hsp.2]
 exact Erlang.erlang.«=:=/2_self» _
@@ -503,7 +503,7 @@ rw [Lynx.Except.andAlso_eq_true] at requires
 obtain ⟨r1, r2⟩ := requires
 obtain ⟨m1, hv1, rfl⟩ := SkewProofs.is_valid_sound _ r1
 obtain ⟨m2, hv2, rfl⟩ := SkewProofs.is_valid_sound _ r2
-simp only [«append_preserves_valid_ensures/2», SkewProofs.append_refines _ _ hv1.1, bind, Except.bind]
+simp only [«append_preserves_valid_ensures/2», SkewProofs.append_refines _ _ hv1 hv2, bind, Except.bind]
 exact SkewProofs.is_valid_encode _ (SkewModel.SkewList.append_spec m1 hv2).1
 """
 ).

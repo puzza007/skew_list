@@ -20,6 +20,9 @@ exception value that changed on a pin bump.
 - `sublist/2,3` and `split/2` push subtrees they take whole without counting
   each element, allocating 2.2 rather than 2.9 words per element; about
   1.2–1.9x faster on long prefixes.
+- `append/2` rebuilds both lists in one pass when the second is no longer than
+  the first, instead of consing the first list's elements onto the second:
+  1.2 to 4.3 times faster in that case, and unchanged otherwise.
 
 ## [0.4.0] - 2026-11-28 (local, not published)
 

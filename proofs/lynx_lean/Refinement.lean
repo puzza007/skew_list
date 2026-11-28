@@ -426,21 +426,52 @@ theorem reverse_refines (m : SkewList Lynx.Term) (hv : m.Valid) :
 
 /-! ### append -/
 
-theorem append_refines (m1 m2 : SkewList Lynx.Term) (hs : ∀ p ∈ m1.trees, p.2.Shaped p.1) :
+theorem to_list_onto_encode :
+    ∀ (ts : List (Nat × Tree Lynx.Term)) (acc : List Lynx.Term), (∀ p ∈ ts, p.2.Shaped p.1) →
+      Erlang.skew_list.«to_list_onto/2» (encodeSpine ts) (encodeList acc) =
+        .ok (encodeList (ts.flatMap (fun p => p.2.toList) ++ acc))
+  | [], _, _ => rfl
+  | (w, t) :: rest, acc, hs => by
+    have ih := to_list_onto_encode rest acc (fun p hp => hs p (by simp [hp]))
+    have ht := to_list_tree_encode t w (encodeList (rest.flatMap (fun p => p.2.toList) ++ acc)) (hs (w, t) (by simp))
+    rw [Erlang.skew_list.«to_list_onto/2».eq_def]
+    simp only [encodeSpine]
+    rw [ih]
+    simp only [bind, Except.bind]
+    rw [ht]
+    simp only [List.flatMap_cons, List.append_assoc, encodeList, encodeListOnto_append]
+
+theorem append_refines (m1 m2 : SkewList Lynx.Term) (hv1 : m1.Valid) (hv2 : m2.Valid) :
     Erlang.skew_list.«append/2» (encode m1) (encode m2) = .ok (encode (m1.toList.foldr SkewList.cons m2)) := by
-  have hl := to_list_refines m1 hs
-  have hrev := reverse_onto_encode m1.toList .nil
-  rw [show encodeListOnto m1.toList.reverse .nil = encodeList m1.toList.reverse from rfl] at hrev
-  have hfr := from_list_rev_encode m1.toList.reverse m2
-  have heq : List.foldl (fun s x => SkewList.cons x s) m2 m1.toList.reverse = m1.toList.foldr SkewList.cons m2 :=
-    SkewList.consAll_eq_foldr _ _
+  have hl := to_list_refines m1 hv1.1
+  have hl2 := to_list_refines m2 hv2.1
+  have hn1 := SkewList.length_correct hv1
+  have hn2 := SkewList.length_correct hv2
   have h1 : encode m1 = Lynx.Term.tuple ⟨[.atom "skew_list", .integer m1.len, encodeSpine m1.trees]⟩ := rfl
   have h2 : encode m2 = Lynx.Term.tuple ⟨[.atom "skew_list", .integer m2.len, encodeSpine m2.trees]⟩ := rfl
+  have hsp := SkewList.append_spec m1 hv2
   rw [h1] at hl
   rw [h1, h2]
-  simp only [Erlang.skew_list.«append/2», bind, Except.bind]
+  simp only [Erlang.skew_list.«append/2», Lynx.Except.guard, Lynx.Except.tryWith, bind, Except.bind,
+    Erlang.erlang.«+/2_integers», Erlang.erlang.«=</2_integers»]
   rw [← h1] at hl ⊢
   rw [← h2]
-  simp only [hl, hrev, hfr, heq]
+  by_cases hc : (m2.len : Int) ≤ (m1.len : Int)
+  · have ho := to_list_onto_encode m1.trees m2.toList hv1.1
+    have hb := build_encode (m1.toList ++ m2.toList)
+    rw [List.length_append, ← hn1, ← hn2] at hb
+    have heq : SkewList.fromList (m1.toList ++ m2.toList) = m1.toList.foldr SkewList.cons m2 :=
+      (SkewList.eq_iff_toList_eq (SkewList.fromList_valid _) hsp.1).2 (by rw [SkewList.fromList_correct, hsp.2])
+    simp only [hc, if_true, Lynx.Term.true, pure, Except.pure, hl2, ho]
+    rw [show ((m1.len : Int) + (m2.len : Int)) = ((m1.len + m2.len : Nat) : Int) by omega]
+    rw [← heq, ← hb]
+    rfl
+  · have hrev := reverse_onto_encode m1.toList .nil
+    rw [show encodeListOnto m1.toList.reverse .nil = encodeList m1.toList.reverse from rfl] at hrev
+    have hfr := from_list_rev_encode m1.toList.reverse m2
+    have heq : List.foldl (fun s x => SkewList.cons x s) m2 m1.toList.reverse = m1.toList.foldr SkewList.cons m2 :=
+      SkewList.consAll_eq_foldr _ _
+    simp only [hc, if_false, Lynx.Term.false, pure, Except.pure, hl, hrev, hfr, heq]
+    rfl
 
 end SkewProofs

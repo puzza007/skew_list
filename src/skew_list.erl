@@ -187,6 +187,10 @@ to_list(#skew_list{trees = Trees}) -> to_list_spine(Trees).
 to_list_spine([]) -> [];
 to_list_spine([{W, T} | Rest]) -> to_list_tree(W, T, to_list_spine(Rest)).
 
+%% The elements of a spine, in order, in front of Acc.
+to_list_onto([], Acc) -> Acc;
+to_list_onto([{W, T} | Rest], Acc) -> to_list_tree(W, T, to_list_onto(Rest, Acc)).
+
 to_list_tree(1, X, Acc) ->
     [X | Acc];
 to_list_tree(W, {X, L, R}, Acc) ->
@@ -211,9 +215,14 @@ reverse(#skew_list{len = N} = S) -> build_rev(N, to_list(S)).
 
 -doc """
 Returns a skew list holding the elements of `S1` followed by those of `S2`,
-as `lists:append/2` does for plain lists. O(length(S1)).
+as `lists:append/2` does for plain lists. O(length(S1) + length(S2)) when
+`S2` is no longer than `S1`, otherwise O(length(S1)).
 """.
 -spec append(skew_list(T), skew_list(T)) -> skew_list(T).
+%% Rebuilding both lists in one pass is cheaper than consing the elements of
+%% S1 onto S2 one by one while S2 is no longer than S1.
+append(#skew_list{len = N1, trees = Trees1}, #skew_list{len = N2} = S2) when N2 =< N1 ->
+    build(N1 + N2, to_list_onto(Trees1, to_list(S2)));
 append(#skew_list{} = S1, #skew_list{} = S2) ->
     from_list_rev(reverse_onto(to_list(S1), []), S2).
 
