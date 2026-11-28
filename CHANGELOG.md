@@ -7,6 +7,13 @@ exception value that changed on a pin bump.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-29 (local, not published)
+
+Verified on OTP 29.1.3, Elixir 1.20.5, Lynx `0126a98`, Lean 4.36.0;
+`skew_list.beam` MD5 `6a761aaf2d4f962af6b5df765f86dbbe`. 73 laws. The README
+benchmarks now run on an Intel Core i9-14900KF (Linux) rather than Apple
+silicon; the speedups below were measured on Apple silicon.
+
 ### Changed
 
 - `from_list`, `reverse`, `filter`, `sublist/2,3` and `split` rebuild in one
@@ -14,7 +21,7 @@ exception value that changed on a pin bump.
   filled in preorder straight from the element list, with sizes 3, 7 and 15
   written out. Against 0.4.0 at 1M elements, `from_list` is about 5.9x
   faster, `reverse` 2.0x, `filter` 1.7x, `sublist` 2.8x and `split` 2.3x.
-  `append` still conses. `duplicate/2` shares the same spine-size function.
+  `duplicate/2` shares the same spine-size function.
   Results, laws and exceptions are unchanged, and the proofs still run on
   upstream Lynx `0126a98`.
 - `sublist/2,3` and `split/2` push subtrees they take whole without counting
@@ -22,7 +29,7 @@ exception value that changed on a pin bump.
   1.2–1.9x faster on long prefixes.
 - `append/2` rebuilds both lists in one pass when the second is no longer than
   the first, instead of consing the first list's elements onto the second:
-  1.2 to 4.3 times faster in that case, and unchanged otherwise.
+  1.2 to 4.3 times faster in that case on the i9, and unchanged otherwise.
 
 ## [0.4.0] - 2026-11-28 (local, not published)
 

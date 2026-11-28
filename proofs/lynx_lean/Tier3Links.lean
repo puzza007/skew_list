@@ -579,7 +579,7 @@ theorem take_encode (m : SkewList Lynx.Term) (hv : m.Valid) (k : Nat) :
   simp only [List.append_nil] at this
   exact this
 
-/-- `from_list_rev/2` of the reversed prefix, onto an empty skew list. -/
+/-- `build_rev/2` of the reversed prefix: the canonical skew list of the prefix. -/
 theorem prefix_encode (m : SkewList Lynx.Term) (hv : m.Valid) (k : Nat) :
     (do
         let a ← Erlang.skew_list.«take_trees/3» (.integer k) (encodeSpine m.trees) .nil

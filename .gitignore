@@ -6,6 +6,7 @@ proofs/lean/.lake/
 proofs/debug/
 doc/
 erl_crash.dump
+rebar3.crashdump
 
 # Local only
 .claude/settings.local.json
@@ -17,3 +18,5 @@ research_notes.md
 design_draft.md
 *_report.md
 hex_random_access_list.json
+docs/
+tier2_design_draft.md
