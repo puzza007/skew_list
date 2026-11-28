@@ -4,8 +4,11 @@ Benchmarks skew_list against plain lists, array and queue.
 
 Run with `rebar3 as bench shell` and `skew_list_bench:run().` Prints a
 Markdown table of nanoseconds per operation and words of memory.
+`skew_list_bench:run_tier2().` prints the Tier 2 functions next to the
+route through `lists`: `to_list/1`, the `lists` function, then
+`from_list/1` where the result is a skew list.
 """.
--export([run/0, run/1]).
+-export([run/0, run/1, run_tier2/0, run_tier2/1]).
 
 -define(SIZES, [16, 64, 256, 1024, 4096, 16384, 65536, 1000000]).
 
@@ -44,6 +47,58 @@ row(N) ->
         [N | [fmt(V) || V <- [NthL, NthA, NthS, UpdL, UpdA, UpdS, ConsL, ConsQ, ConsS]]] ++
             [erts_debug:flat_size(L), erts_debug:flat_size(A), erts_debug:flat_size(S)]
     ).
+
+run_tier2() -> run_tier2(?SIZES).
+
+run_tier2(Sizes) ->
+    io:format(
+        "| n | foldl skew | foldl via lists | foldr skew | foldr via lists | map skew | map via lists | "
+        "filter skew | filter via lists | append skew | append via lists | reverse skew | reverse via lists |~n"
+    ),
+    io:format("| --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: |~n"),
+    [row_tier2(N) || N <- Sizes],
+    ok.
+
+row_tier2(N) ->
+    S = skew_list:from_list(lists:seq(1, N)),
+    T = skew_list:from_list(lists:seq(1, 16)),
+    Add = fun(X, A) -> X + A end,
+    Inc = fun(X) -> X + 1 end,
+    Odd = fun(X) -> X rem 2 =:= 1 end,
+    Ops = max(5, 2000000 div N),
+    Via = fun(F) -> skew_list:from_list(F(skew_list:to_list(S))) end,
+    Times = [
+        per_op(fun() -> rep(Ops, fun() -> skew_list:foldl(Add, 0, S) end) end, Ops),
+        per_op(fun() -> rep(Ops, fun() -> lists:foldl(Add, 0, skew_list:to_list(S)) end) end, Ops),
+        per_op(fun() -> rep(Ops, fun() -> skew_list:foldr(Add, 0, S) end) end, Ops),
+        per_op(fun() -> rep(Ops, fun() -> lists:foldr(Add, 0, skew_list:to_list(S)) end) end, Ops),
+        per_op(fun() -> rep(Ops, fun() -> skew_list:map(Inc, S) end) end, Ops),
+        per_op(fun() -> rep(Ops, fun() -> Via(fun(L) -> lists:map(Inc, L) end) end) end, Ops),
+        per_op(fun() -> rep(Ops, fun() -> skew_list:filter(Odd, S) end) end, Ops),
+        per_op(fun() -> rep(Ops, fun() -> Via(fun(L) -> lists:filter(Odd, L) end) end) end, Ops),
+        per_op(fun() -> rep(Ops, fun() -> skew_list:append(S, T) end) end, Ops),
+        per_op(
+            fun() ->
+                rep(Ops, fun() ->
+                    skew_list:from_list(skew_list:to_list(S) ++ skew_list:to_list(T))
+                end)
+            end,
+            Ops
+        ),
+        per_op(fun() -> rep(Ops, fun() -> skew_list:reverse(S) end) end, Ops),
+        per_op(fun() -> rep(Ops, fun() -> Via(fun lists:reverse/1) end) end, Ops)
+    ],
+    io:format(
+        "| ~b | ~s | ~s | ~s | ~s | ~s | ~s | ~s | ~s | ~s | ~s | ~s | ~s |~n", [
+            N | [fmt(V) || V <- Times]
+        ]
+    ).
+
+rep(0, _F) ->
+    ok;
+rep(K, F) ->
+    _ = F(),
+    rep(K - 1, F).
 
 %% Replaces position I of a plain list, the way callers do without skew_list.
 set_nth(I, X, L) ->

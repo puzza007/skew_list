@@ -7,9 +7,11 @@ order follows `lists`. Every exported function has laws comparing it with
 the equivalent plain-list operation, and those laws are proved in Lean 4
 with [Lynx](https://github.com/josevalim/lynx).
 
-> Status: 0.1.0, developed locally and not published. Tier 1 is complete:
-> `new/0`, `cons/2`, `hd/1`, `tl/1`, `length/1`, `nth/2`, `update/3`,
-> `nthtail/2`, `to_list/1`, `from_list/1`, with 27 kernel-checked laws.
+> Status: 0.2.0, developed locally and not published. Tier 1 (`new/0`,
+> `cons/2`, `hd/1`, `tl/1`, `length/1`, `nth/2`, `update/3`, `nthtail/2`,
+> `to_list/1`, `from_list/1`) and Tier 2 (`foldl/3`, `foldr/3`, `map/2`,
+> `filter/2`, `append/2`, `reverse/1`) are complete, with 42 kernel-checked
+> laws.
 
 ## Why
 
@@ -34,6 +36,16 @@ with [Lynx](https://github.com/josevalim/lynx).
 | `nthtail(N, S) -> S` | O(log n) | `lists:nthtail/2` |
 | `to_list(S) -> L` | O(n) | the elements in order |
 | `from_list(L) -> S` | O(length(L)) | the elements of `L`; `badarg` as `erlang:length/1` |
+| `foldl(F, Acc, S) -> Acc` | O(n) | `lists:foldl/3` |
+| `foldr(F, Acc, S) -> Acc` | O(n) | `lists:foldr/3` |
+| `map(F, S) -> S` | O(n) | `lists:map/2`; keeps the tree shapes |
+| `filter(Pred, S) -> S` | O(n) | `lists:filter/2`; `{bad_filter, V}` for a non-boolean |
+| `append(S1, S2) -> S` | O(length(S1)) | `lists:append/2` |
+| `reverse(S) -> S` | O(n) | `lists:reverse/1` |
+
+The functions that take a fun raise `function_clause` when it is not a fun of
+the right arity, even for an empty list, and pass through anything the fun
+raises, as `lists` does.
 
 Two skew lists are `=:=` exactly when their elements are, position by
 position: every length has exactly one shape.
@@ -41,7 +53,7 @@ position: every length has exactly one shape.
 ## What is proven
 
 Every export has laws stating that it agrees with the plain-list operation
-on its elements (see [proofs/LAWS.md](proofs/LAWS.md)). For 0.1.0 all 27
+on its elements (see [proofs/LAWS.md](proofs/LAWS.md)). For 0.2.0 all 42
 laws are kernel-checked by Lean through Lynx, on:
 
 | Component | Version |
@@ -50,16 +62,43 @@ laws are kernel-checked by Lean through Lynx, on:
 | Elixir | 1.18.6 |
 | Lynx | `0126a980b13b80d962b20f07713b8c263e475017` |
 | Lean | `leanprover/lean4:v4.36.0` |
-| `skew_list.beam` MD5 (`beam_lib:md5/1`) | `3aa27e8969842f074d3cd771b7501f0e` |
+| `skew_list.beam` MD5 (`beam_lib:md5/1`) | `44b0e21862b826e8943ae5f08e3048e6` |
 
 `proofs/verify.exs` writes these values to
 `proofs/_build/verification_report.json` on every run. Building with the
 same OTP and `compiler` gives the same `.beam`, which you can compare by MD5.
 
+### Functions that take a fun
+
+`foldl/3`, `foldr/3`, `map/2` and `filter/2` call code the library does not
+control, so what is proved depends on the fun:
+
+| Guarantee | Condition on `F` | Claim | Checked against the compiled code |
+| :-- | :-- | :-- | :-- |
+| Result | deterministic | the result, or the exception, equals that of the `lists` function | Yes: a Lean lemma (`*_agrees`) stated for every Lynx dispatcher |
+| Order | none | `F` is called with the same arguments, in the same order, as by `lists` | No: proved in the Lean model, and tested by recording every call |
+
+*Deterministic* means the fun's result or exception depends only on its
+arguments (including the accumulator for the folds). Throwing to exit early,
+closures over captured values and calls to other deterministic funs all
+qualify. Funs that use the process dictionary, ETS, `self()`, time, `rand` or
+I/O do not: for them only the Order guarantee applies, and it is not
+kernel-checked against the compiled code. The call order is that of `lists`
+on OTP 27.3.4.20 (`map/2` and `filter/2` call first to last, `foldr/3` last
+to first); it is identical on OTP 28 and 29.
+
+The Erlang laws themselves range over eight pure sample funs in
+`skew_list_laws:samples/0`, which is what keeps them from being vacuous.
+
+### Trusted
+
 Trusted rather than proven: Lynx's translator and its model of the Erlang
-runtime, the Erlang compiler back end, the Erlang runtime system, Lean's
-kernel, and the reference functions `elements/1` and `ref_update/3` in
-`proofs/src/skew_list_laws.erl`.
+runtime, including its hand-written models of `lists:reverse/2` and `++`;
+the Erlang compiler back end; the Erlang runtime system; Lean's kernel; the
+reference functions `elements/1` and `ref_update/3` in
+`proofs/src/skew_list_laws.erl`; that a caller's deterministic fun behaves
+like some Lynx dispatcher's `pure`; and that the translation of the compiled
+module describes how it runs inside the caller's program.
 
 Exception values match `lists` on the pinned OTP release; `hd/1`, `tl/1` and
 `from_list/1` raise the BIFs' own `badarg` on every release. On other OTP
@@ -90,6 +129,23 @@ reproduces the table.
   `queue`.
 * Memory is the same as a plain list (2 words per element) plus about 10
   words.
+
+Tier 2, each next to the route through `lists` (`to_list/1`, the `lists`
+function, then `from_list/1` when the result is a skew list); `append` adds
+16 elements. `skew_list_bench:run_tier2()` reproduces the table.
+
+| n | foldl skew | foldl via lists | foldr skew | foldr via lists | map skew | map via lists | filter skew | filter via lists | append skew | append via lists | reverse skew | reverse via lists |
+| --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: |
+| 16 | 32 ns | 69 ns | 63 ns | 57 ns | 38 ns | 156 ns | 80 ns | 113 ns | 124 ns | 276 ns | 105 ns | 163 ns |
+| 256 | 499 ns | 887 ns | 426 ns | 1.8 µs | 714 ns | 4.4 µs | 1.5 µs | 3.0 µs | 2.7 µs | 4.0 µs | 2.2 µs | 2.9 µs |
+| 4096 | 8.1 µs | 34.4 µs | 8.7 µs | 50.4 µs | 12.4 µs | 133.6 µs | 49.2 µs | 91.8 µs | 112.5 µs | 136.5 µs | 76.4 µs | 112.7 µs |
+| 65536 | 129.4 µs | 342.4 µs | 122.7 µs | 613.9 µs | 239.9 µs | 2.0 ms | 689.8 µs | 1.2 ms | 1.7 ms | 1.9 ms | 1.3 ms | 1.8 ms |
+| 1000000 | 2.3 ms | 5.9 ms | 1.7 ms | 9.8 ms | 6.2 ms | 38.4 ms | 18.0 ms | 20.4 ms | 35.0 ms | 35.8 ms | 25.5 ms | 42.1 ms |
+
+* `foldl`, `foldr` and `map` walk the trees directly and are 2 to 8 times
+  faster than converting; `map` gains most because it keeps the shapes.
+* `filter`, `append` and `reverse` build a temporary plain list, as the
+  route through `lists` does, and are close to it.
 
 ## License
 

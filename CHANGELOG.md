@@ -7,6 +7,11 @@ exception value that changed on a pin bump.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-28 (local, not published)
+
+Verified on OTP 27.3.4.20, Elixir 1.18.6, Lynx `0126a98`, Lean 4.36.0;
+`skew_list.beam` MD5 `44b0e21862b826e8943ae5f08e3048e6`. 42 laws.
+
 ### Added
 
 - `reverse/1`, with laws `reverse_matches_lists` and `reverse_preserves_valid`.
@@ -23,6 +28,13 @@ exception value that changed on a pin bump.
   `filter_preserves_valid`, and the lemma `filter_agrees` for every
   deterministic predicate. A non-boolean result raises `{bad_filter, V}`, as
   `lists:filter/2` does on OTP 27.3.4.20.
+- `skew_list_bench:run_tier2/0`, benchmarking the six functions against the
+  route through `lists`.
+
+### Changed
+
+- The `{skew_list, Len, Trees}` term is written as a private record. The
+  term, its shape and every exception are unchanged.
 
 ## [0.1.0] - 2026-11-28 (local, not published)
 
