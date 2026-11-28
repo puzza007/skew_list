@@ -60,6 +60,10 @@ laws and functions up by the same name and arity.
     valid_in_range0/2,
     obs_nth_1_is_hd_requires/1,
     obs_nth_1_is_hd_ensures/1,
+    reverse_matches_lists_requires/1,
+    reverse_matches_lists_ensures/1,
+    reverse_preserves_valid_requires/1,
+    reverse_preserves_valid_ensures/1,
     is_valid/1,
     valid_in_range/2,
     ref_update/3,
@@ -320,6 +324,36 @@ simp only [«from_list_preserves_valid_requires/1»] at requires
 obtain ⟨xs, rfl⟩ := SkewProofs.is_proper_sound _ requires
 simp only [«from_list_preserves_valid_ensures/1», SkewProofs.from_list_refines, bind, Except.bind]
 exact SkewProofs.is_valid_encode _ (SkewModel.SkewList.fromList_valid xs)
+"""
+).
+
+-law(#{
+    name => {reverse_matches_lists, [s]},
+    requires => reverse_matches_lists_requires,
+    ensures => reverse_matches_lists_ensures
+}).
+-proof(
+    ~"""
+simp only [«reverse_matches_lists_requires/1»] at requires
+obtain ⟨m, hv, rfl⟩ := SkewProofs.is_valid_sound _ requires
+simp only [«reverse_matches_lists_ensures/1», SkewProofs.reverse_refines _ hv.1, bind, Except.bind,
+  SkewProofs.elements_encode _ (SkewModel.SkewList.fromList_valid _).1, SkewProofs.elements_encode _ hv.1,
+  SkewProofs.reverse_link, SkewModel.SkewList.fromList_correct]
+exact Erlang.erlang.«=:=/2_self» _
+"""
+).
+
+-law(#{
+    name => {reverse_preserves_valid, [s]},
+    requires => reverse_preserves_valid_requires,
+    ensures => reverse_preserves_valid_ensures
+}).
+-proof(
+    ~"""
+simp only [«reverse_preserves_valid_requires/1»] at requires
+obtain ⟨m, hv, rfl⟩ := SkewProofs.is_valid_sound _ requires
+simp only [«reverse_preserves_valid_ensures/1», SkewProofs.reverse_refines _ hv.1, bind, Except.bind]
+exact SkewProofs.is_valid_encode _ (SkewModel.SkewList.fromList_valid _)
 """
 ).
 
@@ -663,6 +697,13 @@ from_list_raises_like_erlang_ensures(L) ->
 
 from_list_preserves_valid_requires(L) -> is_proper(L).
 from_list_preserves_valid_ensures(L) -> is_valid(skew_list:from_list(L)).
+
+reverse_matches_lists_requires(S) -> is_valid(S).
+reverse_matches_lists_ensures(S) ->
+    elements(skew_list:reverse(S)) =:= lists:reverse(elements(S)).
+
+reverse_preserves_valid_requires(S) -> is_valid(S).
+reverse_preserves_valid_ensures(S) -> is_valid(skew_list:reverse(S)).
 
 equal_iff_elements_equal_requires(S1, S2) -> is_valid(S1) andalso is_valid(S2).
 equal_iff_elements_equal_ensures(S1, S2) -> (S1 =:= S2) =:= (elements(S1) =:= elements(S2)).

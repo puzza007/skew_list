@@ -12,7 +12,19 @@ order follows `lists`.
 %% empty skew list raises the BIF's own badarg.
 -dialyzer({no_fail_call, [hd/1, tl/1]}).
 
--export([new/0, cons/2, hd/1, tl/1, length/1, nth/2, update/3, nthtail/2, to_list/1, from_list/1]).
+-export([
+    new/0,
+    cons/2,
+    hd/1,
+    tl/1,
+    length/1,
+    nth/2,
+    update/3,
+    nthtail/2,
+    to_list/1,
+    from_list/1,
+    reverse/1
+]).
 -export_type([skew_list/0, skew_list/1]).
 
 %% {skew_list, Len, Trees}. Trees is a list of {W, Tree} with sizes of the
@@ -180,6 +192,13 @@ Raises `badarg` when `L` is not a proper list, as `erlang:length/1` does.
 from_list(L) ->
     _ = erlang:length(L),
     from_list_rev(lists_reverse(L, []), new()).
+
+-doc """
+Returns a skew list holding the elements of `S` in reverse order, as
+`lists:reverse/1` does for plain lists. O(n).
+""".
+-spec reverse(skew_list(T)) -> skew_list(T).
+reverse({skew_list, _Len, _Trees} = S) -> from_list_rev(to_list(S), new()).
 
 %% Builds from the end so every cons keeps the canonical shape.
 from_list_rev([], S) -> S;

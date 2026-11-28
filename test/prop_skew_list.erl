@@ -73,6 +73,8 @@ prop_from_list_raises_like_erlang() ->
         pinned_law(from_list_raises_like_erlang, [L])
     ).
 prop_from_list_preserves_valid() -> ?FORALL(L, list(elem()), law(from_list_preserves_valid, [L])).
+prop_reverse_matches_lists() -> ?FORALL(S, skew(), law(reverse_matches_lists, [S])).
+prop_reverse_preserves_valid() -> ?FORALL(S, skew(), law(reverse_preserves_valid, [S])).
 prop_equal_iff_elements_equal() ->
     ?FORALL({S1, S2}, skew_pair(), law(equal_iff_elements_equal, [S1, S2])).
 prop_obs_hd_cons() -> ?FORALL({X, S}, {elem(), skew()}, law(obs_hd_cons, [X, S])).

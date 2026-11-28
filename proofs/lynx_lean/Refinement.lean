@@ -397,4 +397,19 @@ theorem nthtail_refines (n : Lynx.Term) (m : SkewList Lynx.Term) (hv : m.Valid) 
             Erlang.erlang.«and/2», Except.map, Except.mapError, encodeError, hz, h1, h2]
   | _ => simp [Erlang.skew_list.«nthtail/2», encode]
 
+/-! ### reverse -/
+
+theorem reverse_refines (m : SkewList Lynx.Term) (hs : ∀ p ∈ m.trees, p.2.Shaped p.1) :
+    Erlang.skew_list.«reverse/1» (encode m) = .ok (encode (SkewList.fromList m.toList.reverse)) := by
+  have hfr := from_list_rev_encode m.toList SkewList.new
+  have hm : encode m = Lynx.Term.tuple ⟨[.atom "skew_list", .integer m.len, encodeSpine m.trees]⟩ := rfl
+  have hl := to_list_refines m hs
+  have heq : List.foldl (fun s x => SkewList.cons x s) SkewList.new m.toList =
+      SkewList.fromList m.toList.reverse := by
+    rw [SkewList.fromList, ← SkewList.consAll_eq_foldr, List.reverse_reverse]; rfl
+  rw [hm] at hl ⊢
+  simp only [Erlang.skew_list.«reverse/1», bind, Except.bind]
+  rw [← hm] at hl ⊢
+  simp only [hl, new_refines, hfr, heq]
+
 end SkewProofs

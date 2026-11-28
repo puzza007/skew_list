@@ -167,4 +167,26 @@ theorem nthtail_link (n : Lynx.Term) (xs : List Lynx.Term) :
               Except.mapError, encodeError]
   | _ => simp [Erlang.lists.«nthtail/2», encodeList, encodeListOnto]
 
+/-! ### reverse -/
+
+theorem lists_reverse2_encode : ∀ (xs : List Lynx.Term) (acc : Lynx.Term),
+    Erlang.lists.«reverse/2» (encodeList xs) acc = .ok (encodeListOnto xs.reverse acc)
+  | [], acc => rfl
+  | x :: xs, acc => by
+    have := lists_reverse2_encode xs (.cons x acc)
+    simp only [encodeList] at this
+    simp only [encodeList, encodeListOnto, Erlang.lists.«reverse/2», this, List.reverse_cons,
+      encodeListOnto_append]
+
+theorem reverse_link (xs : List Lynx.Term) :
+    Erlang.lists.«reverse/1» (encodeList xs) = .ok (encodeList xs.reverse) := by
+  rcases xs with _ | ⟨a, _ | ⟨b, _ | ⟨c, rest⟩⟩⟩
+  · rfl
+  · rfl
+  · rfl
+  · have := lists_reverse2_encode (c :: rest) (Lynx.Term.list [b, a])
+    simp only [Erlang.lists.«reverse/1», encodeList, encodeListOnto] at this ⊢
+    rw [this]
+    simp [encodeListOnto_append, encodeListOnto]
+
 end SkewProofs

@@ -46,7 +46,8 @@ non_skew_input_test_() ->
         ?_assertError(function_clause, skew_list:to_list([a])),
         ?_assertError(function_clause, skew_list:nth(1, [a])),
         ?_assertError(function_clause, skew_list:update(1, x, [a])),
-        ?_assertError(function_clause, skew_list:nthtail(1, [a]))
+        ?_assertError(function_clause, skew_list:nthtail(1, [a])),
+        ?_assertError(function_clause, skew_list:reverse([a]))
     ].
 
 %% CUJ 2: older versions stay valid.
@@ -101,3 +102,12 @@ nthtail_is_repeated_tl_test() ->
     Tl = fun(K) -> lists:foldl(fun(_, Acc) -> skew_list:tl(Acc) end, S, lists:seq(1, K)) end,
     [?assertEqual(Tl(K), skew_list:nthtail(K, S)) || K <- lists:seq(0, 40)],
     ?assertEqual(S, skew_list:nthtail(0, S)).
+
+reverse_test_() ->
+    [
+        ?_assertEqual(
+            skew_list:from_list(lists:reverse(lists:seq(1, N))),
+            skew_list:reverse(skew_list:from_list(lists:seq(1, N)))
+        )
+     || N <- [0, 1, 2, 3, 4, 7, 15, 40]
+    ].

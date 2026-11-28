@@ -7,6 +7,10 @@ exception value that changed on a pin bump.
 
 ## [Unreleased]
 
+### Added
+
+- `reverse/1`, with laws `reverse_matches_lists` and `reverse_preserves_valid`.
+
 ## [0.1.0] - 2026-11-28 (local, not published)
 
 Verified on OTP 27.3.4.20, Elixir 1.18.6, Lynx `0126a98`, Lean 4.36.0;
