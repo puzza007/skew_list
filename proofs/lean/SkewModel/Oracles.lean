@@ -7,7 +7,7 @@ public import SkewModel.Errors
 namespace SkewModel
 
 /-! Monadic `List` oracles, 1-based like `lists`. Each raises the error the
-pinned OTP raises (docs/designs/skew_list_spike.md). -/
+pinned OTP raises. -/
 
 def List.hdE {α : Type} : List α → Except SkewError α
   | x :: _ => .ok x

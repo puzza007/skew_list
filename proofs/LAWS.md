@@ -1,8 +1,8 @@
 # skew_list law catalogue
 
-Every export has the laws the Law catalogue rule in
-[the design](../docs/designs/skew_list.md#law-catalogue-rule) requires. The
-`@catalogue` map in `verify.exs` is the machine-checked copy of this table.
+Every export has a results law `<export>_matches_<oracle>`, an exceptions
+law `<export>_raises_like_<oracle>` when it can raise, and a validity law
+`<export>_preserves_valid` when it returns a skew list. The `@catalogue` map in `verify.exs` is the machine-checked copy of this table.
 A maintainer approves each law statement before its proof is written.
 
 `elements/1` is the trusted reference for "the elements of a skew list in

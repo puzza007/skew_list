@@ -9,8 +9,8 @@ defmodule Verify do
   @root Path.expand("..", __DIR__)
   @here __DIR__
 
-  # Laws each export needs, per the Law catalogue rule in
-  # docs/designs/skew_list.md. proofs/LAWS.md mirrors this map.
+  # Laws each export needs: matches, raises_like when it can raise, and
+  # preserves_valid when it returns a skew list. proofs/LAWS.md mirrors this map.
   @catalogue %{
     {:new, 0} => [:matches, :preserves_valid],
     {:cons, 2} => [:matches, :preserves_valid],

@@ -1,5 +1,5 @@
-%% Frozen exception values for skew_list on the pinned OTP release
-%% (see docs/designs/skew_list_spike.md). One entry per case:
+%% Frozen exception values for skew_list, observed on the pinned OTP release.
+%% One entry per case:
 %%   {Export, CaseName, Args, {error, Reason}, "lists.erl:LINE OTP-x.y.z"}.
 %% hd/1 and tl/1 are absent: they raise the BIF's own exception.
 %% Entries are added by the phase that exports each function.

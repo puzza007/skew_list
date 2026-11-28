@@ -1,8 +1,8 @@
 # skew_list
 
 Okasaki's skew binary random-access list for Erlang, with Lynx laws proved
-in Lean. Design: `docs/designs/skew_list.md`; spike results:
-`docs/designs/skew_list_spike.md`.
+in Lean. Design notes, where kept, live in `docs/designs/`, which is not
+committed.
 
 ## Commands
 

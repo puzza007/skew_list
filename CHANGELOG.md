@@ -78,7 +78,7 @@ Verified on OTP 29.1.3, Elixir 1.20.5, Lynx `0126a98`, Lean 4.36.0;
 - `duplicate/2`, O(log n) time and memory by sharing equal subtrees, with
   laws `duplicate_matches_lists`, `duplicate_raises_like_lists` and
   `duplicate_preserves_valid`. The proofs show the greedy spine is the
-  canonical one. Its integer recursion, and that of `lists:duplicate/3`, is
+  canonical one. Its integer recursion, and that of the `lists` helper `duplicate/3`, is
   translated with `partial_fixpoint`; the proofs show every call returns.
 - `skew_list_bench:run_tier3/0`, benchmarking the Tier 3 functions against
   the same operation on a plain list.
