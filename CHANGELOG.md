@@ -7,6 +7,17 @@ exception value that changed on a pin bump.
 
 ## [Unreleased]
 
+### Changed
+
+- `from_list`, `reverse`, `filter`, `sublist/2,3` and `split` rebuild in one
+  pass: the canonical spine sizes for the length are known, so each tree is
+  filled in preorder straight from the element list, with sizes 3, 7 and 15
+  written out. Against 0.4.0 at 1M elements, `from_list` is about 5.9x
+  faster, `reverse` 2.0x, `filter` 1.7x, `sublist` 2.8x and `split` 2.3x.
+  `append` still conses. `duplicate/2` shares the same spine-size function.
+  Results, laws and exceptions are unchanged, and the proofs still run on
+  upstream Lynx `0126a98`.
+
 ## [0.4.0] - 2026-11-28 (local, not published)
 
 Verified on OTP 29.1.3, Elixir 1.20.5, Lynx `0126a98`, Lean 4.36.0;

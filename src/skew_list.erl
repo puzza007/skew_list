@@ -200,15 +200,14 @@ Raises `badarg` when `L` is not a proper list, as `erlang:length/1` does.
 """.
 -spec from_list([T]) -> skew_list(T).
 from_list(L) ->
-    _ = erlang:length(L),
-    from_list_rev(reverse_onto(L, []), new()).
+    build(erlang:length(L), L).
 
 -doc """
 Returns a skew list holding the elements of `S` in reverse order, as
 `lists:reverse/1` does for plain lists. O(n).
 """.
 -spec reverse(skew_list(T)) -> skew_list(T).
-reverse(#skew_list{} = S) -> from_list_rev(to_list(S), new()).
+reverse(#skew_list{len = N} = S) -> build_rev(N, to_list(S)).
 
 -doc """
 Returns a skew list holding the elements of `S1` followed by those of `S2`,
@@ -311,7 +310,7 @@ exception raised by `Pred` passes through unchanged.
 -spec filter(fun((T) -> boolean()), skew_list(T)) -> skew_list(T).
 filter(Pred, #skew_list{trees = Trees}) when is_function(Pred, 1) ->
     Kept = filter_spine(Pred, Trees, []),
-    from_list_rev(Kept, new()).
+    build_rev(erlang:length(Kept), Kept).
 
 %% Kept holds the kept elements, last kept first.
 filter_spine(_Pred, [], Kept) ->
@@ -418,7 +417,8 @@ Raises `function_clause` when `Len` is not an integer `>= 0`.
 """.
 -spec sublist(skew_list(T), non_neg_integer()) -> skew_list(T).
 sublist(#skew_list{trees = Trees}, Len) when is_integer(Len), Len >= 0 ->
-    from_list_rev(take_trees(Len, Trees, []), new()).
+    Taken = take_trees(Len, Trees, []),
+    build_rev(erlang:length(Taken), Taken).
 
 -doc """
 Returns up to `Len` elements of `S` starting at 1-based position `Start`, as
@@ -445,7 +445,7 @@ Raises `badarg` when `N` is not an integer between 0 and `length(S)`.
 """.
 -spec split(non_neg_integer(), skew_list(T)) -> {skew_list(T), skew_list(T)}.
 split(N, #skew_list{len = Size, trees = Trees} = S) when is_integer(N), N >= 0, N =< Size ->
-    {from_list_rev(take_trees(N, Trees, []), new()), nthtail(N, S)};
+    {build_rev(N, take_trees(N, Trees, [])), nthtail(N, S)};
 split(_N, #skew_list{}) ->
     error(badarg).
 
@@ -476,18 +476,10 @@ Raises `function_clause` when `N` is not an integer `>= 0`.
 """.
 -spec duplicate(non_neg_integer(), T) -> skew_list(T).
 duplicate(N, X) when is_integer(N), N >= 0 ->
-    #skew_list{len = N, trees = dup_spine(N, top_size(N, 1), X, [])}.
+    #skew_list{len = N, trees = dup_trees(spine_sizes(N), X)}.
 
-%% The largest size 2^k - 1 that is at most N, for N >= 1.
-top_size(N, W) when 2 * W + 1 =< N -> top_size(N, 2 * W + 1);
-top_size(_N, W) -> W.
-
-%% Takes the largest size that fits, from the largest down. Sizes taken later
-%% are never larger, so consing each onto Acc leaves the smallest first, and
-%% only the last size can repeat: the canonical spine.
-dup_spine(0, _W, _X, Acc) -> Acc;
-dup_spine(N, W, X, Acc) when W =< N -> dup_spine(N - W, W, X, [{W, dup_tree(W, X)} | Acc]);
-dup_spine(N, W, X, Acc) -> dup_spine(N, W div 2, X, Acc).
+dup_trees([], _X) -> [];
+dup_trees([W | Ws], X) -> [{W, dup_tree(W, X)} | dup_trees(Ws, X)].
 
 %% A complete tree of size W, its two subtrees shared.
 dup_tree(1, X) ->
@@ -602,6 +594,74 @@ mapfoldr_tree(F, Acc, W, {X, L, R}) ->
     {L1, Acc2} = mapfoldr_tree(F, Acc1, W div 2, L),
     {Y, Acc3} = F(X, Acc2),
     {{Y, L1, R1}, Acc3}.
+
+%% The canonical skew list of the N elements of Xs, built in one pass: the
+%% spine sizes for N are known, so each tree is filled in preorder straight
+%% from the list. build_rev/2 builds the reverse of Xs.
+build(N, Xs) -> #skew_list{len = N, trees = fill_spine(spine_sizes(N), Xs)}.
+
+build_rev(N, Xs) ->
+    {Trees, _Rest} = fill_spine_rev(spine_sizes(N), Xs),
+    #skew_list{len = N, trees = Trees}.
+
+%% The canonical spine sizes for N elements, smallest first: the largest size
+%% 2^k - 1 that fits, from the largest down; only the last size can repeat.
+spine_sizes(N) -> spine_sizes(N, top_size(N, 1), []).
+
+%% The largest size 2^k - 1 that is at most N, for N >= 1.
+top_size(N, W) when 2 * W + 1 =< N -> top_size(N, 2 * W + 1);
+top_size(_N, W) -> W.
+
+spine_sizes(0, _W, Acc) -> Acc;
+spine_sizes(N, W, Acc) when W =< N -> spine_sizes(N - W, W, [W | Acc]);
+spine_sizes(N, W, Acc) -> spine_sizes(N, W div 2, Acc).
+
+fill_spine([], _Xs) ->
+    [];
+fill_spine([W | Ws], Xs) ->
+    {T, Rest} = fill_tree(W, Xs),
+    [{W, T} | fill_spine(Ws, Rest)].
+
+%% The complete tree of size W on the first W elements of Xs, in preorder,
+%% and the elements left over. Sizes 3, 7 and 15 are written out, which saves
+%% a returned pair for each small subtree.
+fill_tree(1, [X | Rest]) ->
+    {X, Rest};
+fill_tree(3, [X, A, B | Rest]) ->
+    {{X, A, B}, Rest};
+fill_tree(7, [X, A, B, C, D, E, F | Rest]) ->
+    {{X, {A, B, C}, {D, E, F}}, Rest};
+fill_tree(15, [X, A, B, C, D, E, F, G, H, I, J, K, L, M, N | Rest]) ->
+    {{X, {A, {B, C, D}, {E, F, G}}, {H, {I, J, K}, {L, M, N}}}, Rest};
+fill_tree(W, [X | Rest0]) ->
+    Half = W div 2,
+    {Left, Rest1} = fill_tree(Half, Rest0),
+    {Right, Rest2} = fill_tree(Half, Rest1),
+    {{X, Left, Right}, Rest2}.
+
+%% The spine of the reverse of the first elements of Xs: the last tree takes
+%% the first elements, so it is filled first.
+fill_spine_rev([], Xs) ->
+    {[], Xs};
+fill_spine_rev([W | Ws], Xs) ->
+    {Trees, Rest} = fill_spine_rev(Ws, Xs),
+    {T, Rest1} = fill_tree_rev(W, Rest),
+    {[{W, T} | Trees], Rest1}.
+
+%% fill_tree/2 on the first W elements of Xs reversed.
+fill_tree_rev(1, [X | Rest]) ->
+    {X, Rest};
+fill_tree_rev(3, [B, A, X | Rest]) ->
+    {{X, A, B}, Rest};
+fill_tree_rev(7, [F, E, D, C, B, A, X | Rest]) ->
+    {{X, {A, B, C}, {D, E, F}}, Rest};
+fill_tree_rev(15, [N, M, L, K, J, I, H, G, F, E, D, C, B, A, X | Rest]) ->
+    {{X, {A, {B, C, D}, {E, F, G}}, {H, {I, J, K}, {L, M, N}}}, Rest};
+fill_tree_rev(W, Xs) ->
+    Half = W div 2,
+    {Right, Rest1} = fill_tree_rev(Half, Xs),
+    {Left, [X | Rest2]} = fill_tree_rev(Half, Rest1),
+    {{X, Left, Right}, Rest2}.
 
 %% Conses each element of the list onto S in turn, so the last element ends
 %% up first. Works on the bare spine and builds the record once.

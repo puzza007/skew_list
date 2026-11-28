@@ -11,7 +11,7 @@ published.
 | `src/skew_list_laws.erl` | `-law`/`-proof` pairs, their predicates, and the trusted helpers `elements/1` and `is_valid/1` |
 | `lean/SkewModel/` | Layer 1: the pure Lean model and its theorems (a standalone Lake package) |
 | `lynx_lean/Encode.lean` | Layer 2 prelude: the encoding of model values as Erlang terms |
-| `lynx_lean/OracleLinks.lean`, `Refinement.lean` | Layer 2 postludes: lemmas about the translated code |
+| `lynx_lean/OracleLinks.lean`, `BuildLinks.lean`, `Refinement.lean`, … | Layer 2 postludes: lemmas about the translated code |
 | `verify.exs` | the only verification entry point |
 | `LAWS.md` | the law catalogue |
 

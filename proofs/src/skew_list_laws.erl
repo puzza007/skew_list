@@ -450,7 +450,7 @@ exact SkewProofs.is_valid_encode _ (SkewModel.SkewList.fromList_valid xs)
     ~"""
 simp only [«reverse_matches_lists_requires/1»] at requires
 obtain ⟨m, hv, rfl⟩ := SkewProofs.is_valid_sound _ requires
-simp only [«reverse_matches_lists_ensures/1», SkewProofs.reverse_refines _ hv.1, bind, Except.bind,
+simp only [«reverse_matches_lists_ensures/1», SkewProofs.reverse_refines _ hv, bind, Except.bind,
   SkewProofs.elements_encode _ (SkewModel.SkewList.fromList_valid _).1, SkewProofs.elements_encode _ hv.1,
   SkewProofs.reverse_link, SkewModel.SkewList.fromList_correct]
 exact Erlang.erlang.«=:=/2_self» _
@@ -466,7 +466,7 @@ exact Erlang.erlang.«=:=/2_self» _
     ~"""
 simp only [«reverse_preserves_valid_requires/1»] at requires
 obtain ⟨m, hv, rfl⟩ := SkewProofs.is_valid_sound _ requires
-simp only [«reverse_preserves_valid_ensures/1», SkewProofs.reverse_refines _ hv.1, bind, Except.bind]
+simp only [«reverse_preserves_valid_ensures/1», SkewProofs.reverse_refines _ hv, bind, Except.bind]
 exact SkewProofs.is_valid_encode _ (SkewModel.SkewList.fromList_valid _)
 """
 ).

@@ -435,9 +435,13 @@ theorem filter_refines (d : Lynx.Dispatcher) (p : Lynx.Term) (m : SkewList Lynx.
     cases m.trees.foldlM (fun a q => q.2.foldlM (filterStep d p) a) [] with
     | error e => rfl
     | ok ks =>
-      have := from_list_rev_encode ks SkewList.new
-      simp only [Functor.map, Except.map]
-      rw [this]; rfl
+      have hb := build_rev_encode ks
+      have hc : SkewList.consAll ks SkewList.new = SkewList.fromList ks.reverse := by
+        have := SkewList.consAll_eq_foldr ks.reverse SkewList.new
+        rw [List.reverse_reverse] at this
+        rw [this]; rfl
+      simp only [Functor.map, Except.map, length_encodeList, hb, hc]
+      rfl
   · simp [hf, Lynx.Term.false]
 
 /-- `lists:filter/2`'s comprehension, on Lean lists. -/

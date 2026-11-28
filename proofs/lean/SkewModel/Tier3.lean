@@ -224,15 +224,69 @@ theorem topSize_spec (n w : Nat) (hp : Perfect w) : Perfect (topSize n w) ∧ n 
 termination_by n - w
 decreasing_by omega
 
-/-- The greedy spine, as `skew_list:dup_spine/4`: take the largest size that
-fits, from the largest down, consing onto `acc`. -/
-def dupSpine {α : Type} (x : α) (n w : Nat) (acc : List (Nat × Tree α)) : List (Nat × Tree α) :=
+/-- The canonical spine sizes, as `skew_list:spine_sizes/3`: take the largest
+size that fits, from the largest down, consing onto `acc`. -/
+def greedy (n w : Nat) (acc : List Nat) : List Nat :=
   if n = 0 then acc
   else if w = 0 then acc
-  else if w ≤ n then dupSpine x (n - w) w ((w, Tree.dupW w x) :: acc)
-  else dupSpine x n (w / 2) acc
+  else if w ≤ n then greedy (n - w) w (w :: acc)
+  else greedy n (w / 2) acc
 termination_by 2 * n + w
 decreasing_by all_goals omega
+
+/-- After taking `w`, at most `w` is left, so only the last size can repeat. -/
+theorem greedy_inv (n w : Nat) (acc : List Nat) (hw : n = 0 ∨ (Perfect w ∧ n < 2 * w + 1))
+    (hacc : ∀ a ∈ acc, Perfect a) (hhead : ∀ a ∈ acc.head?, n ≤ a)
+    (hasc : 0 < n → SkewList.Ascending acc) (hok : SkewList.SpineOk acc) :
+    (∀ a ∈ greedy n w acc, Perfect a) ∧ SkewList.SpineOk (greedy n w acc) ∧
+      (greedy n w acc).sum = n + acc.sum := by
+  rw [greedy]
+  by_cases hn : n = 0
+  · subst hn; exact ⟨hacc, hok, by simp⟩
+  · rw [if_neg hn]
+    obtain ⟨hp, hlt⟩ := hw.resolve_left hn
+    have h1 := perfect_pos hp
+    rw [if_neg (by omega)]
+    by_cases hle : w ≤ n
+    · rw [if_pos hle]
+      obtain ⟨i1, i2, i3⟩ := greedy_inv (n - w) w (w :: acc)
+        (if h : n - w = 0 then Or.inl h else Or.inr ⟨hp, by omega⟩)
+        (by intro a ha; simp only [List.mem_cons] at ha; rcases ha with rfl | ha
+            · exact hp
+            · exact hacc a ha)
+        (by intro a ha; simp at ha; omega)
+        (by
+          intro hpos
+          cases acc with
+          | nil => simp [SkewList.Ascending]
+          | cons a rest =>
+            have ha := hhead a (by simp)
+            exact ⟨by omega, hasc (by omega)⟩)
+        (by
+          cases acc with
+          | nil => simp [SkewList.SpineOk]
+          | cons a rest =>
+            have ha := hhead a (by simp)
+            exact ⟨by omega, hasc (by omega)⟩)
+      exact ⟨i1, i2, by rw [i3]; simp; omega⟩
+    · rw [if_neg hle]
+      have hh := perfect_half hp (by omega)
+      have hodd := perfect_odd hp
+      exact greedy_inv n (w / 2) acc (Or.inr ⟨hh, by omega⟩) hacc hhead hasc hok
+termination_by 2 * n + w
+decreasing_by all_goals omega
+
+/-- The canonical spine sizes of a skew list of `n` elements. -/
+def sizes (n : Nat) : List Nat := greedy n (topSize n 1) []
+
+theorem sizes_spec (n : Nat) :
+    (∀ a ∈ sizes n, Perfect a) ∧ SkewList.SpineOk (sizes n) ∧ (sizes n).sum = n := by
+  unfold sizes
+  obtain ⟨hp, hlt⟩ := topSize_spec n 1 perfect_one
+  obtain ⟨i1, i2, i3⟩ := greedy_inv n (topSize n 1) []
+    (if h : n = 0 then Or.inl h else Or.inr ⟨hp, hlt⟩)
+    (by simp) (by simp) (by simp [SkewList.Ascending]) (by simp [SkewList.SpineOk])
+  exact ⟨i1, i2, by simpa using i3⟩
 
 theorem flatMap_replicate {α : Type} (x : α) : ∀ (ts : List (Nat × Tree α)),
     (∀ p ∈ ts, p.2.toList = List.replicate p.1 x) →
@@ -242,80 +296,25 @@ theorem flatMap_replicate {α : Type} (x : α) : ∀ (ts : List (Nat × Tree α)
     simp only [List.flatMap_cons, List.map_cons, List.sum_cons, h p (by simp),
       flatMap_replicate x rest (fun q hq => h q (by simp [hq])), List.replicate_append_replicate]
 
-/-- The greedy invariant. `n` is what is left to take and `w` the size tried
-next; after taking `w`, at most `w` is left, so only the last size can repeat. -/
-theorem dupSpine_inv {α : Type} (x : α) (n w : Nat) (acc : List (Nat × Tree α))
-    (hw : n = 0 ∨ (Perfect w ∧ n < 2 * w + 1))
-    (hacc : ∀ p ∈ acc, p.2.Shaped p.1 ∧ p.2.toList = List.replicate p.1 x)
-    (hhead : ∀ a ∈ (acc.map Prod.fst).head?, n ≤ a)
-    (hasc : 0 < n → SkewList.Ascending (acc.map Prod.fst))
-    (hok : SkewList.SpineOk (acc.map Prod.fst)) :
-    let r := dupSpine x n w acc
-    (∀ p ∈ r, p.2.Shaped p.1 ∧ p.2.toList = List.replicate p.1 x) ∧
-      SkewList.SpineOk (r.map Prod.fst) ∧ (r.map Prod.fst).sum = n + (acc.map Prod.fst).sum := by
-  intro r
-  rw [show r = dupSpine x n w acc from rfl, dupSpine]
-  by_cases hn : n = 0
-  · subst hn; exact ⟨hacc, hok, by simp⟩
-  · rw [if_neg hn]
-    obtain ⟨hp, hlt⟩ := hw.resolve_left hn
-    have h1 := perfect_pos hp
-    rw [if_neg (by omega)]
-    by_cases hle : w ≤ n
-    · rw [if_pos hle]
-      have hd := Tree.dupW_spec x w hp
-      have ih := dupSpine_inv x (n - w) w ((w, Tree.dupW w x) :: acc)
-        (by by_cases h : n - w = 0
-            · exact Or.inl h
-            · exact Or.inr ⟨hp, by omega⟩)
-        (by intro p hp'; simp only [List.mem_cons] at hp'; rcases hp' with rfl | hp'
-            · exact hd
-            · exact hacc p hp')
-        (by intro a ha; simp at ha; omega)
-        (by
-          intro hpos
-          cases hm : acc.map Prod.fst with
-          | nil => simp [hm, SkewList.Ascending]
-          | cons a rest =>
-            have ha := hhead a (by simp [hm])
-            have hasc' := hasc (by omega)
-            rw [hm] at hasc'
-            simp only [List.map_cons, hm]
-            exact ⟨by omega, hasc'⟩)
-        (by
-          cases hm : acc.map Prod.fst with
-          | nil => simp [hm, SkewList.SpineOk]
-          | cons a rest =>
-            have ha := hhead a (by simp [hm])
-            have hasc' := hasc (by omega)
-            rw [hm] at hasc'
-            simp only [List.map_cons, hm]
-            exact ⟨by omega, hasc'⟩)
-      obtain ⟨i1, i2, i3⟩ := ih
-      refine ⟨i1, i2, ?_⟩
-      rw [i3]; simp; omega
-    · rw [if_neg hle]
-      have hh := perfect_half hp (by omega)
-      have hodd := perfect_odd hp
-      exact dupSpine_inv x n (w / 2) acc (Or.inr ⟨hh, by omega⟩) hacc hhead hasc hok
-termination_by 2 * n + w
-decreasing_by all_goals omega
-
-/-- The model of `skew_list:duplicate/2`. -/
+/-- The model of `skew_list:duplicate/2`: shared complete trees of the
+canonical sizes. -/
 def SkewList.duplicate {α : Type} (n : Nat) (x : α) : SkewList α :=
-  ⟨n, dupSpine x n (topSize n 1) []⟩
+  ⟨n, (sizes n).map fun w => (w, Tree.dupW w x)⟩
 
 theorem SkewList.duplicate_spec {α : Type} (n : Nat) (x : α) :
     (SkewList.duplicate n x).Valid ∧ (SkewList.duplicate n x).toList = List.replicate n x := by
-  obtain ⟨hp, hlt⟩ := topSize_spec n 1 perfect_one
-  obtain ⟨i1, i2, i3⟩ := dupSpine_inv x n (topSize n 1) []
-    (by by_cases h : n = 0
-        · exact Or.inl h
-        · exact Or.inr ⟨hp, hlt⟩)
-    (by simp) (by simp) (by simp [SkewList.Ascending]) (by simp [SkewList.SpineOk])
-  refine ⟨⟨fun p hp' => (i1 p hp').1, i2, by simp [SkewList.duplicate] at i3 ⊢; omega⟩, ?_⟩
+  obtain ⟨hp, hok, hsum⟩ := sizes_spec n
+  have hfst : ((sizes n).map fun w => (w, Tree.dupW w x)).map Prod.fst = sizes n := by
+    simp [List.map_map, Function.comp_def]
+  have hall : ∀ p ∈ (sizes n).map (fun w => (w, Tree.dupW w x)),
+      p.2.Shaped p.1 ∧ p.2.toList = List.replicate p.1 x := by
+    intro p hp'
+    simp only [List.mem_map] at hp'
+    obtain ⟨w, hw, rfl⟩ := hp'
+    exact Tree.dupW_spec x w (hp w hw)
+  refine ⟨⟨fun p hp' => (hall p hp').1, by simp only [SkewList.duplicate]; rw [hfst]; exact hok,
+    by simp only [SkewList.duplicate]; rw [hfst, hsum]⟩, ?_⟩
   simp only [SkewList.duplicate, SkewList.toList]
-  rw [flatMap_replicate x _ (fun p hp' => (i1 p hp').2), i3]
-  simp
+  rw [flatMap_replicate x _ (fun p hp' => (hall p hp').2), hfst, hsum]
 
 end SkewModel

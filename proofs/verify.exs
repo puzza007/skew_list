@@ -43,8 +43,8 @@ defmodule Verify do
   }
 
   # Layer 1 files, in load order, then the Layer 2 prelude.
-  @layer1 ~w(Tree Errors SkewList Oracles Ops Correct Sizes Valid Index Drop AppendReverse HigherOrder Tier3 Tier4)
-  @postludes ~w(LawHelpers OracleLinks Refinement Equality HigherOrderLinks Tier3Links Tier4Links)
+  @layer1 ~w(Tree Errors SkewList Oracles Ops Correct Sizes Valid Index Drop AppendReverse HigherOrder Tier3 Tier4 Build)
+  @postludes ~w(LawHelpers OracleLinks BuildLinks Refinement Equality HigherOrderLinks Tier3Links Tier4Links)
 
   def main(args) do
     unpinned? = "--allow-unpinned" in args
@@ -68,7 +68,9 @@ defmodule Verify do
         # that each call in the laws' domain returns.
         termination_suffixes: %{
           {:skew_list, :top_size, 2} => ~LEAN"partial_fixpoint",
-          {:skew_list, :dup_spine, 4} => ~LEAN"partial_fixpoint",
+          {:skew_list, :spine_sizes, 3} => ~LEAN"partial_fixpoint",
+          {:skew_list, :fill_tree, 2} => ~LEAN"partial_fixpoint",
+          {:skew_list, :fill_tree_rev, 2} => ~LEAN"partial_fixpoint",
           {:skew_list, :dup_tree, 2} => ~LEAN"partial_fixpoint",
           {:lists, :duplicate, 3} => ~LEAN"partial_fixpoint"
         },

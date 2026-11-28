@@ -154,12 +154,8 @@ theorem length_encodeList : ∀ (xs : List Lynx.Term),
 
 theorem from_list_refines (xs : List Lynx.Term) :
     Erlang.skew_list.«from_list/1» (encodeList xs) = .ok (encode (SkewList.fromList xs)) := by
-  have hlen := length_encodeList xs
-  have hrev := reverse_onto_encode xs .nil
-  have hfr := from_list_rev_encode xs.reverse SkewList.new
-  rw [show encodeListOnto xs.reverse .nil = encodeList xs.reverse from rfl] at hrev
-  simp only [Erlang.skew_list.«from_list/1», bind, Except.bind, hlen, hrev, new_refines, hfr]
-  simp [SkewList.fromList, List.foldl_reverse]
+  simp only [Erlang.skew_list.«from_list/1», bind, Except.bind, length_encodeList]
+  exact build_encode xs
 
 /-! ### nth -/
 
@@ -417,18 +413,16 @@ theorem nthtail_refines (n : Lynx.Term) (m : SkewList Lynx.Term) (hv : m.Valid) 
 
 /-! ### reverse -/
 
-theorem reverse_refines (m : SkewList Lynx.Term) (hs : ∀ p ∈ m.trees, p.2.Shaped p.1) :
+theorem reverse_refines (m : SkewList Lynx.Term) (hv : m.Valid) :
     Erlang.skew_list.«reverse/1» (encode m) = .ok (encode (SkewList.fromList m.toList.reverse)) := by
-  have hfr := from_list_rev_encode m.toList SkewList.new
   have hm : encode m = Lynx.Term.tuple ⟨[.atom "skew_list", .integer m.len, encodeSpine m.trees]⟩ := rfl
-  have hl := to_list_refines m hs
-  have heq : List.foldl (fun s x => SkewList.cons x s) SkewList.new m.toList =
-      SkewList.fromList m.toList.reverse := by
-    rw [SkewList.fromList, ← SkewList.consAll_eq_foldr, List.reverse_reverse]; rfl
+  have hl := to_list_refines m hv.1
+  have hb := build_rev_encode m.toList
+  rw [← SkewList.length_correct hv] at hb
   rw [hm] at hl ⊢
   simp only [Erlang.skew_list.«reverse/1», bind, Except.bind]
   rw [← hm] at hl ⊢
-  simp only [hl, new_refines, hfr, heq]
+  simp only [hl, hb]
 
 /-! ### append -/
 
