@@ -69,7 +69,13 @@ simp [«new_preserves_valid_ensures/0», Erlang.skew_list.«new/0», «is_valid/
 }).
 -proof(
     ~"""
-sorry
+simp only [«cons_matches_list_requires/2»] at requires
+obtain ⟨m, hv, rfl⟩ := SkewProofs.is_valid_sound _ requires
+have hv' := SkewModel.SkewList.cons_valid x hv
+simp only [«cons_matches_list_ensures/2», SkewProofs.cons_refines, bind, Except.bind,
+  SkewProofs.elements_encode _ hv'.1, SkewProofs.elements_encode _ hv.1,
+  SkewModel.SkewList.cons_correct]
+exact Erlang.erlang.«=:=/2_self» _
 """
 ).
 
@@ -80,7 +86,10 @@ sorry
 }).
 -proof(
     ~"""
-sorry
+simp only [«cons_preserves_valid_requires/2»] at requires
+obtain ⟨m, hv, rfl⟩ := SkewProofs.is_valid_sound _ requires
+simp only [«cons_preserves_valid_ensures/2», SkewProofs.cons_refines, bind, Except.bind]
+exact SkewProofs.is_valid_encode _ (SkewModel.SkewList.cons_valid x hv)
 """
 ).
 
@@ -91,7 +100,20 @@ sorry
 }).
 -proof(
     ~"""
-sorry
+simp only [«hd_matches_erlang_requires/1», Lynx.Term.true] at requires
+rw [Lynx.Except.andAlso_eq_true] at requires
+obtain ⟨hvalid, hpos⟩ := requires
+obtain ⟨m, hv, rfl⟩ := SkewProofs.is_valid_sound _ hvalid
+simp [SkewProofs.length_refines, bind, Except.bind] at hpos
+have hlen := SkewModel.SkewList.length_correct hv
+obtain ⟨y, ys, hys⟩ : ∃ y ys, m.toList = y :: ys := by
+  cases h : m.toList with
+  | nil => rw [h] at hlen; simp at hlen; omega
+  | cons y ys => exact ⟨y, ys, rfl⟩
+simp only [«hd_matches_erlang_ensures/1», SkewProofs.hd_refines _ hv.1, SkewModel.SkewList.hd_correct,
+  hys, SkewModel.List.hdE, Except.mapError, bind, Except.bind, SkewProofs.elements_encode _ hv.1,
+  SkewProofs.hd_link]
+exact Erlang.erlang.«=:=/2_self» _
 """
 ).
 
@@ -102,7 +124,11 @@ sorry
 }).
 -proof(
     ~"""
-sorry
+simp only [«hd_raises_like_erlang_requires/1»] at requires
+obtain ⟨m, hv, rfl⟩ := SkewProofs.is_valid_sound _ requires
+simp only [«hd_raises_like_erlang_ensures/1», SkewProofs.hd_refines _ hv.1, SkewModel.SkewList.hd_correct,
+  SkewProofs.elements_encode _ hv.1, SkewProofs.hd_link, bind, Except.bind]
+cases m.toList <;> simp [SkewModel.List.hdE, Except.mapError, Lynx.Except.tryWith, SkewProofs.encodeError]
 """
 ).
 
@@ -113,7 +139,27 @@ sorry
 }).
 -proof(
     ~"""
-sorry
+simp only [«tl_matches_erlang_requires/1», Lynx.Term.true] at requires
+rw [Lynx.Except.andAlso_eq_true] at requires
+obtain ⟨hvalid, hpos⟩ := requires
+obtain ⟨m, hv, rfl⟩ := SkewProofs.is_valid_sound _ hvalid
+simp [SkewProofs.length_refines, bind, Except.bind] at hpos
+have hlen := SkewModel.SkewList.length_correct hv
+obtain ⟨y, ys, hys⟩ : ∃ y ys, m.toList = y :: ys := by
+  cases h : m.toList with
+  | nil => rw [h] at hlen; simp at hlen; omega
+  | cons y ys => exact ⟨y, ys, rfl⟩
+have htl := SkewModel.SkewList.tl_correct m
+rw [hys] at htl
+obtain ⟨s', hmt, hs'⟩ : ∃ s', m.tl = .ok s' ∧ s'.toList = ys := by
+  cases h : m.tl with
+  | error e => rw [h] at htl; simp [Except.map, SkewModel.List.tlE] at htl
+  | ok s' => rw [h] at htl; simp [Except.map, SkewModel.List.tlE] at htl; exact ⟨s', rfl, htl⟩
+have hv' := SkewModel.SkewList.tl_valid hv hmt
+simp only [«tl_matches_erlang_ensures/1», SkewProofs.tl_refines _ hv, hmt, Except.map, Except.mapError,
+  bind, Except.bind, SkewProofs.elements_encode _ hv'.1, SkewProofs.elements_encode _ hv.1, hs', hys,
+  SkewProofs.tl_link, SkewModel.List.tlE]
+exact Erlang.erlang.«=:=/2_self» _
 """
 ).
 
@@ -124,7 +170,28 @@ sorry
 }).
 -proof(
     ~"""
-sorry
+simp only [«tl_raises_like_erlang_requires/1»] at requires
+obtain ⟨m, hv, rfl⟩ := SkewProofs.is_valid_sound _ requires
+have htl := SkewModel.SkewList.tl_correct m
+simp only [«tl_raises_like_erlang_ensures/1», SkewProofs.tl_refines _ hv, SkewProofs.elements_encode _ hv.1,
+  SkewProofs.tl_link, bind, Except.bind]
+cases hmt : m.tl with
+| error e =>
+  rw [hmt] at htl
+  cases hl : m.toList with
+  | nil =>
+    rw [hl] at htl; simp [Except.map, SkewModel.List.tlE] at htl; subst htl
+    simp [Except.map, Except.mapError, Lynx.Except.tryWith, SkewModel.List.tlE, SkewProofs.encodeError]
+  | cons y ys => rw [hl] at htl; simp [Except.map, SkewModel.List.tlE] at htl
+| ok s' =>
+  have hv' := SkewModel.SkewList.tl_valid hv hmt
+  rw [hmt] at htl
+  cases hl : m.toList with
+  | nil => rw [hl] at htl; simp [Except.map, SkewModel.List.tlE] at htl
+  | cons y ys =>
+    rw [hl] at htl; simp [Except.map, SkewModel.List.tlE] at htl
+    simp [Except.map, Except.mapError, Lynx.Except.tryWith, SkewModel.List.tlE,
+      SkewProofs.elements_encode _ hv'.1, htl, bind, Except.bind]
 """
 ).
 
@@ -135,7 +202,26 @@ sorry
 }).
 -proof(
     ~"""
-sorry
+simp only [«tl_preserves_valid_requires/1», Lynx.Term.true] at requires
+rw [Lynx.Except.andAlso_eq_true] at requires
+obtain ⟨hvalid, hpos⟩ := requires
+obtain ⟨m, hv, rfl⟩ := SkewProofs.is_valid_sound _ hvalid
+simp [SkewProofs.length_refines, bind, Except.bind] at hpos
+have hlen := SkewModel.SkewList.length_correct hv
+obtain ⟨y, ys, hys⟩ : ∃ y ys, m.toList = y :: ys := by
+  cases h : m.toList with
+  | nil => rw [h] at hlen; simp at hlen; omega
+  | cons y ys => exact ⟨y, ys, rfl⟩
+have htl := SkewModel.SkewList.tl_correct m
+rw [hys] at htl
+obtain ⟨s', hmt, hs'⟩ : ∃ s', m.tl = .ok s' ∧ s'.toList = ys := by
+  cases h : m.tl with
+  | error e => rw [h] at htl; simp [Except.map, SkewModel.List.tlE] at htl
+  | ok s' => rw [h] at htl; simp [Except.map, SkewModel.List.tlE] at htl; exact ⟨s', rfl, htl⟩
+have hv' := SkewModel.SkewList.tl_valid hv hmt
+simp only [«tl_preserves_valid_ensures/1», SkewProofs.tl_refines _ hv, hmt, Except.map, Except.mapError,
+  bind, Except.bind]
+exact SkewProofs.is_valid_encode _ hv'
 """
 ).
 
@@ -146,7 +232,12 @@ sorry
 }).
 -proof(
     ~"""
-sorry
+simp only [«length_matches_erlang_requires/1»] at requires
+obtain ⟨m, hv, rfl⟩ := SkewProofs.is_valid_sound _ requires
+simp only [«length_matches_erlang_ensures/1», SkewProofs.length_refines, bind, Except.bind,
+  SkewProofs.elements_encode _ hv.1, SkewProofs.length_encodeList,
+  ← SkewModel.SkewList.length_correct hv]
+exact Erlang.erlang.«=:=/2_self» _
 """
 ).
 
@@ -157,7 +248,11 @@ sorry
 }).
 -proof(
     ~"""
-sorry
+simp only [«to_list_matches_list_requires/1»] at requires
+obtain ⟨m, hv, rfl⟩ := SkewProofs.is_valid_sound _ requires
+simp only [«to_list_matches_list_ensures/1», SkewProofs.to_list_refines _ hv.1, bind, Except.bind,
+  SkewProofs.elements_encode _ hv.1]
+exact Erlang.erlang.«=:=/2_self» _
 """
 ).
 
@@ -168,14 +263,28 @@ sorry
 }).
 -proof(
     ~"""
-sorry
+simp only [«from_list_matches_list_requires/1»] at requires
+obtain ⟨xs, rfl⟩ := SkewProofs.is_proper_sound _ requires
+simp only [«from_list_matches_list_ensures/1», SkewProofs.from_list_refines, bind, Except.bind,
+  SkewProofs.elements_encode _ (SkewModel.SkewList.fromList_valid xs).1, SkewModel.SkewList.fromList_correct]
+exact Erlang.erlang.«=:=/2_self» _
 """
 ).
 
 -law(#{name => {from_list_raises_like_erlang, [l]}, ensures => from_list_raises_like_erlang_ensures}).
 -proof(
     ~"""
-sorry
+cases hl : Erlang.erlang.«length/1» l with
+| error e =>
+  have he := SkewProofs.length_error l e hl
+  subst he
+  have hf : Erlang.skew_list.«from_list/1» l = .error (.error (.atom "badarg")) := by
+    simp [Erlang.skew_list.«from_list/1», hl, bind, Except.bind]
+  simp [«from_list_raises_like_erlang_ensures/1», hf, hl, Lynx.Except.tryWith, bind, Except.bind]
+| ok v =>
+  obtain ⟨xs, rfl⟩ := SkewProofs.length_sound _ _ hl
+  simp [«from_list_raises_like_erlang_ensures/1», SkewProofs.from_list_refines, hl, Lynx.Except.tryWith,
+    bind, Except.bind]
 """
 ).
 
@@ -186,7 +295,10 @@ sorry
 }).
 -proof(
     ~"""
-sorry
+simp only [«from_list_preserves_valid_requires/1»] at requires
+obtain ⟨xs, rfl⟩ := SkewProofs.is_proper_sound _ requires
+simp only [«from_list_preserves_valid_ensures/1», SkewProofs.from_list_refines, bind, Except.bind]
+exact SkewProofs.is_valid_encode _ (SkewModel.SkewList.fromList_valid xs)
 """
 ).
 
@@ -206,7 +318,13 @@ sorry
 }).
 -proof(
     ~"""
-sorry
+simp only [«obs_hd_cons_requires/2»] at requires
+obtain ⟨m, hv, rfl⟩ := SkewProofs.is_valid_sound _ requires
+have hv' := SkewModel.SkewList.cons_valid x hv
+simp only [«obs_hd_cons_ensures/2», SkewProofs.cons_refines, bind, Except.bind,
+  SkewProofs.hd_refines _ hv'.1, SkewModel.SkewList.hd_correct, SkewModel.SkewList.cons_correct,
+  SkewModel.List.hdE, Except.mapError]
+exact Erlang.erlang.«=:=/2_self» _
 """
 ).
 
@@ -215,7 +333,12 @@ sorry
 }).
 -proof(
     ~"""
-sorry
+simp only [«obs_tl_cons_requires/2»] at requires
+obtain ⟨m, hv, rfl⟩ := SkewProofs.is_valid_sound _ requires
+have hv' := SkewModel.SkewList.cons_valid x hv
+simp only [«obs_tl_cons_ensures/2», SkewProofs.cons_refines, bind, Except.bind, SkewProofs.tl_refines _ hv',
+  SkewModel.SkewList.tl_cons, Except.map, Except.mapError]
+exact Erlang.erlang.«=:=/2_self» _
 """
 ).
 
@@ -226,7 +349,10 @@ sorry
 }).
 -proof(
     ~"""
-sorry
+simp only [«obs_length_cons_requires/2»] at requires
+obtain ⟨m, hv, rfl⟩ := SkewProofs.is_valid_sound _ requires
+simp [«obs_length_cons_ensures/2», SkewProofs.cons_refines, bind, Except.bind,
+  SkewProofs.length_refines, SkewModel.SkewList.cons]
 """
 ).
 

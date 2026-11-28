@@ -58,6 +58,18 @@ theorem fromList_correct {α : Type} (xs : List α) : (fromList xs).toList = xs 
   | nil => rfl
   | cons x xs ih => simp [fromList, List.foldr, cons_correct] at *; exact ih
 
+theorem tl_cons {α : Type} (x : α) (s : SkewList α) : (cons x s).tl = .ok s := by
+  rcases s with ⟨n, ts⟩
+  match ts with
+  | [] => rfl
+  | [_] => rfl
+  | (w1, t1) :: (w2, t2) :: rest =>
+    by_cases h : w1 = w2
+    · subst h
+      simp [cons, consTrees, tl, tlTrees]
+      omega
+    · simp [cons, consTrees, tl, tlTrees, h]
+
 end SkewList
 
 end SkewModel

@@ -283,4 +283,16 @@ theorem is_valid_sound (v : Lynx.Term)
     simp [encode]; omega
   · simp at h
 
+theorem is_proper_sound : ∀ (l : Lynx.Term),
+    Erlang.skew_list_laws.«is_proper/1» l = .ok (.atom "true") → ∃ xs, l = encodeList xs := by
+  intro l
+  induction l with
+  | nil => intro _; exact ⟨[], rfl⟩
+  | cons x xs _ ih =>
+    intro h
+    rw [Erlang.skew_list_laws.«is_proper/1».eq_def] at h
+    obtain ⟨ys, rfl⟩ := ih h
+    exact ⟨x :: ys, rfl⟩
+  | _ => intro h; simp [Erlang.skew_list_laws.«is_proper/1»] at h
+
 end SkewProofs
