@@ -19,6 +19,12 @@ Toolchain: `mise install` (versions in `.tool-versions`).
 - No export reaches `main` without verified laws (`verify.exs` checks coverage).
 - No `lists` calls in `src/skew_list.erl`.
 - Tree helpers always take the size `W` next to the tree.
+- Higher-order code (Tier 2): bind every call to `F` to a variable before the
+  next step, and never build a fun in `src/skew_list.erl`. The only funs the
+  proofs program creates are in `skew_list_laws:samples/0`, and all are pure.
+  Never add an effectful fun anywhere in the program: Lynx would translate
+  every higher-order function at the `sequential` level and the refinement
+  lemmas would stop type-checking.
 - Never compile `src/skew_list.erl` from `proofs/`; `verify.exs` proves rebar3's `.beam`.
 - Law names differ from predicate names (`<law>_ensures`, `<law>_requires`), and
   all `-law`/`-proof` attributes come before the first function.

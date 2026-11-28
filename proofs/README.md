@@ -47,7 +47,13 @@ The `.beam` is compiled with `deterministic`, so Lynx diagnostics name the
   `LAWS.md` first.
 * Law names differ from predicate names: `<law>_ensures`, `<law>_requires`.
 * All `-law`/`-proof` attributes come before the first function.
-* No law body calls a helper that takes a fun; use an inline `try`.
+* Law bodies use an inline `try` for exception comparisons. Since Tier 2,
+  laws and the `<fn>_returns`/`<fn>_finishes` oracle helpers may call
+  `lists` functions with the law's `F`, so those laws are at Lynx's `apply`
+  level. No law creates a fun except `samples/0`, and every sample is pure.
+* Results for callers' funs come from postlude lemmas stated for every
+  `Lynx.Dispatcher` (`*_refines`, `*_link`, `*_agrees`), not from the laws,
+  which cover only the sample funs.
 
 ## Bumping a pin
 
