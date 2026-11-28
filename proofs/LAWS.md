@@ -52,6 +52,8 @@ order". It lives in `src/skew_list_laws.erl` and is reviewed like
 | `filter_matches_lists` | valid `S`, any `F` in the fun table, `lists:filter(F, elements(S))` returns¹: `elements(filter(F, S)) =:= lists:filter(F, elements(S))` | `filter_agrees` (for every dispatcher), `filter_refines`, `filter_link`, `foldl_filterL`, `SkewList.foldlM_order` | T6 | 2026-11-28 | verified |
 | `filter_raises_like_lists` | valid `S`, any `F` in the fun table, `lists:filter` returns or raises¹ (including `{bad_filter, V}`): `{ok, elements(V)}` or `{Class, Reason}` alike | as above | T6 | 2026-11-28 | verified |
 | `filter_preserves_valid` | as `filter_matches_lists`: `is_valid(filter(F, S))` | `filter_agrees`, `fromList_valid` | T6 | 2026-11-28 | verified |
+| `last_matches_lists` | valid non-empty `S`: `last(S) =:= lists:last(elements(S))` | `last_agrees`, `last_refines`, `last_link`, `SkewList.toList_getLast?` | U1 | 2026-11-28 | verified |
+| `last_raises_like_lists` | valid `S`: `last(S)` and `lists:last(elements(S))` return or raise alike | as above | U1 | 2026-11-28 | verified |
 | `obs_samples_reachable` | `length(samples()) =:= 8`; puts the sample funs in the fun table | — | T3 | 2026-11-28 | verified |
 
 `ref_update/3` (trusted) first evaluates `lists:nth(N, L)`, then replaces

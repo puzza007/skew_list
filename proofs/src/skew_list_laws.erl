@@ -86,6 +86,10 @@ laws and functions up by the same name and arity.
     filter_preserves_valid_ensures/2,
     filter_returns/2,
     filter_finishes/2,
+    last_matches_lists_requires/1,
+    last_matches_lists_ensures/1,
+    last_raises_like_lists_requires/1,
+    last_raises_like_lists_ensures/1,
     obs_samples_reachable_ensures/0,
     foldl_returns/3,
     foldl_finishes/3,
@@ -634,6 +638,46 @@ rcases SkewProofs.filter_agrees D f m hm with ⟨r, hs, hl⟩ | ⟨e, hs, hl⟩
 """
 ).
 
+-law(#{
+    name => {last_matches_lists, [s]},
+    requires => last_matches_lists_requires,
+    ensures => last_matches_lists_ensures
+}).
+-proof(
+    ~"""
+simp only [«last_matches_lists_requires/1», Lynx.Term.true] at requires
+rw [Lynx.Except.andAlso_eq_true] at requires
+obtain ⟨hv, hne⟩ := requires
+obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ hv
+simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1] at hne
+cases hl : Erlang.lists.«last/1» (SkewProofs.encodeList m.toList) with
+| ok v =>
+  simp only [«last_matches_lists_ensures/1», bind, Except.bind, SkewProofs.last_agrees m hm, hl,
+    SkewProofs.elements_encode _ hm.1]
+  exact Erlang.erlang.«=:=/2_self» _
+| error e =>
+  rw [SkewProofs.last_link] at hl
+  cases hx : m.toList with
+  | nil => rw [hx] at hne; simp [Erlang.erlang.«=/=/2», SkewProofs.encodeList, SkewProofs.encodeListOnto] at hne
+  | cons y ys => rw [hx] at hl; simp [List.getLast?_cons] at hl
+"""
+).
+
+-law(#{
+    name => {last_raises_like_lists, [s]},
+    requires => last_raises_like_lists_requires,
+    ensures => last_raises_like_lists_ensures
+}).
+-proof(
+    ~"""
+simp only [«last_raises_like_lists_requires/1»] at requires
+obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ requires
+simp only [«last_raises_like_lists_ensures/1», bind, Except.bind, SkewProofs.last_agrees m hm,
+  SkewProofs.elements_encode _ hm.1, SkewProofs.last_link]
+cases m.toList.getLast? <;> simp only [Lynx.Except.tryWith] <;> exact Erlang.erlang.«=:=/2_self» _
+"""
+).
+
 -law(#{name => {obs_samples_reachable, []}, ensures => obs_samples_reachable_ensures}).
 -proof(
     ~"""
@@ -1073,6 +1117,22 @@ filter_raises_like_lists_ensures(F, S) ->
 
 filter_preserves_valid_requires(F, S) -> is_valid(S) andalso filter_returns(F, elements(S)).
 filter_preserves_valid_ensures(F, S) -> is_valid(skew_list:filter(F, S)).
+
+last_matches_lists_requires(S) -> is_valid(S) andalso elements(S) =/= [].
+last_matches_lists_ensures(S) -> skew_list:last(S) =:= lists:last(elements(S)).
+
+last_raises_like_lists_requires(S) -> is_valid(S).
+last_raises_like_lists_ensures(S) ->
+    (try skew_list:last(S) of
+        V -> {ok, V}
+    catch
+        C:R -> {C, R}
+    end) =:=
+        (try lists:last(elements(S)) of
+            V -> {ok, V}
+        catch
+            C:R -> {C, R}
+        end).
 
 obs_samples_reachable_ensures() -> erlang:length(samples()) =:= 8.
 

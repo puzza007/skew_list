@@ -25,12 +25,13 @@ defmodule Verify do
     {:foldl, 3} => [:matches, :raises_like],
     {:foldr, 3} => [:matches, :raises_like],
     {:map, 2} => [:matches, :raises_like, :preserves_valid],
-    {:filter, 2} => [:matches, :raises_like, :preserves_valid]
+    {:filter, 2} => [:matches, :raises_like, :preserves_valid],
+    {:last, 1} => [:matches, :raises_like]
   }
 
   # Layer 1 files, in load order, then the Layer 2 prelude.
-  @layer1 ~w(Tree Errors SkewList Oracles Ops Correct Sizes Valid Index Drop AppendReverse HigherOrder)
-  @postludes ~w(LawHelpers OracleLinks Refinement Equality HigherOrderLinks)
+  @layer1 ~w(Tree Errors SkewList Oracles Ops Correct Sizes Valid Index Drop AppendReverse HigherOrder Tier3)
+  @postludes ~w(LawHelpers OracleLinks Refinement Equality HigherOrderLinks Tier3Links)
 
   def main(args) do
     unpinned? = "--allow-unpinned" in args

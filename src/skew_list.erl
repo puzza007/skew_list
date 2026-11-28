@@ -28,7 +28,8 @@ order follows `lists`.
     foldl/3,
     foldr/3,
     map/2,
-    filter/2
+    filter/2,
+    last/1
 ]).
 -export_type([skew_list/0, skew_list/1]).
 
@@ -320,6 +321,21 @@ filter_tree(Pred, W, {X, L, R}, Kept) ->
 filter_keep(true, X, Kept) -> [X | Kept];
 filter_keep(false, _X, Kept) -> Kept;
 filter_keep(V, _X, _Kept) -> error({bad_filter, V}).
+
+-doc """
+Returns the last element. O(log n).
+
+Raises `function_clause` on an empty list, as `lists:last/1` does.
+""".
+-spec last(skew_list(T)) -> T.
+last(#skew_list{trees = Trees}) -> last_spine(Trees).
+
+last_spine([{W, T}]) -> last_tree(W, T);
+last_spine([_ | Rest]) -> last_spine(Rest).
+
+%% The rightmost leaf.
+last_tree(1, X) -> X;
+last_tree(W, {_X, _L, R}) -> last_tree(W div 2, R).
 
 %% Builds from the end so every cons keeps the canonical shape.
 from_list_rev([], S) -> S;

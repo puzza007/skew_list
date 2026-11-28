@@ -7,6 +7,11 @@ exception value that changed on a pin bump.
 
 ## [Unreleased]
 
+### Added
+
+- `last/1`, O(log n), with laws `last_matches_lists` and
+  `last_raises_like_lists`.
+
 ### Changed
 
 - Pinned toolchain moved to OTP 29.1.3 and Elixir 1.20.5 (from OTP

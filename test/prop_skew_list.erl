@@ -221,6 +221,9 @@ recorder_pred(Stop, Class) ->
         end
     end.
 
+prop_last_matches_lists() -> ?FORALL(S, skew(), law(last_matches_lists, [S])).
+prop_last_raises_like_lists() -> ?FORALL(S, skew(), pinned_law(last_raises_like_lists, [S])).
+
 prop_append_matches_lists() ->
     ?FORALL({S1, S2}, {skew(), skew()}, law(append_matches_lists, [S1, S2])).
 prop_append_preserves_valid() ->
