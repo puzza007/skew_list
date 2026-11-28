@@ -7,6 +7,11 @@ exception value that changed on a pin bump.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-28 (local, not published)
+
+Verified on OTP 27.3.4.20, Elixir 1.18.6, Lynx `0126a98`, Lean 4.36.0;
+`skew_list.beam` MD5 `3aa27e8969842f074d3cd771b7501f0e`.
+
 ### Added
 
 - `new/0`, with laws `new_matches_list` and `new_preserves_valid`.
