@@ -10,7 +10,39 @@ laws and functions up by the same name and arity.
 -export([
     new_matches_list_ensures/0,
     new_preserves_valid_ensures/0,
+    cons_matches_list_requires/2,
+    cons_matches_list_ensures/2,
+    cons_preserves_valid_requires/2,
+    cons_preserves_valid_ensures/2,
+    hd_matches_erlang_requires/1,
+    hd_matches_erlang_ensures/1,
+    hd_raises_like_erlang_requires/1,
+    hd_raises_like_erlang_ensures/1,
+    tl_matches_erlang_requires/1,
+    tl_matches_erlang_ensures/1,
+    tl_raises_like_erlang_requires/1,
+    tl_raises_like_erlang_ensures/1,
+    tl_preserves_valid_requires/1,
+    tl_preserves_valid_ensures/1,
+    length_matches_erlang_requires/1,
+    length_matches_erlang_ensures/1,
+    to_list_matches_list_requires/1,
+    to_list_matches_list_ensures/1,
+    from_list_matches_list_requires/1,
+    from_list_matches_list_ensures/1,
+    from_list_raises_like_erlang_ensures/1,
+    from_list_preserves_valid_requires/1,
+    from_list_preserves_valid_ensures/1,
+    equal_iff_elements_equal_requires/2,
+    equal_iff_elements_equal_ensures/2,
+    obs_hd_cons_requires/2,
+    obs_hd_cons_ensures/2,
+    obs_tl_cons_requires/2,
+    obs_tl_cons_ensures/2,
+    obs_length_cons_requires/2,
+    obs_length_cons_ensures/2,
     is_valid/1,
+    is_proper/1,
     elements/1
 ]).
 
@@ -30,11 +62,256 @@ simp [«new_preserves_valid_ensures/0», Erlang.skew_list.«new/0», «is_valid/
 """
 ).
 
+-law(#{
+    name => {cons_matches_list, [x, s]},
+    requires => cons_matches_list_requires,
+    ensures => cons_matches_list_ensures
+}).
+-proof(
+    ~"""
+sorry
+"""
+).
+
+-law(#{
+    name => {cons_preserves_valid, [x, s]},
+    requires => cons_preserves_valid_requires,
+    ensures => cons_preserves_valid_ensures
+}).
+-proof(
+    ~"""
+sorry
+"""
+).
+
+-law(#{
+    name => {hd_matches_erlang, [s]},
+    requires => hd_matches_erlang_requires,
+    ensures => hd_matches_erlang_ensures
+}).
+-proof(
+    ~"""
+sorry
+"""
+).
+
+-law(#{
+    name => {hd_raises_like_erlang, [s]},
+    requires => hd_raises_like_erlang_requires,
+    ensures => hd_raises_like_erlang_ensures
+}).
+-proof(
+    ~"""
+sorry
+"""
+).
+
+-law(#{
+    name => {tl_matches_erlang, [s]},
+    requires => tl_matches_erlang_requires,
+    ensures => tl_matches_erlang_ensures
+}).
+-proof(
+    ~"""
+sorry
+"""
+).
+
+-law(#{
+    name => {tl_raises_like_erlang, [s]},
+    requires => tl_raises_like_erlang_requires,
+    ensures => tl_raises_like_erlang_ensures
+}).
+-proof(
+    ~"""
+sorry
+"""
+).
+
+-law(#{
+    name => {tl_preserves_valid, [s]},
+    requires => tl_preserves_valid_requires,
+    ensures => tl_preserves_valid_ensures
+}).
+-proof(
+    ~"""
+sorry
+"""
+).
+
+-law(#{
+    name => {length_matches_erlang, [s]},
+    requires => length_matches_erlang_requires,
+    ensures => length_matches_erlang_ensures
+}).
+-proof(
+    ~"""
+sorry
+"""
+).
+
+-law(#{
+    name => {to_list_matches_list, [s]},
+    requires => to_list_matches_list_requires,
+    ensures => to_list_matches_list_ensures
+}).
+-proof(
+    ~"""
+sorry
+"""
+).
+
+-law(#{
+    name => {from_list_matches_list, [l]},
+    requires => from_list_matches_list_requires,
+    ensures => from_list_matches_list_ensures
+}).
+-proof(
+    ~"""
+sorry
+"""
+).
+
+-law(#{name => {from_list_raises_like_erlang, [l]}, ensures => from_list_raises_like_erlang_ensures}).
+-proof(
+    ~"""
+sorry
+"""
+).
+
+-law(#{
+    name => {from_list_preserves_valid, [l]},
+    requires => from_list_preserves_valid_requires,
+    ensures => from_list_preserves_valid_ensures
+}).
+-proof(
+    ~"""
+sorry
+"""
+).
+
+-law(#{
+    name => {equal_iff_elements_equal, [s1, s2]},
+    requires => equal_iff_elements_equal_requires,
+    ensures => equal_iff_elements_equal_ensures
+}).
+-proof(
+    ~"""
+sorry
+"""
+).
+
+-law(#{
+    name => {obs_hd_cons, [x, s]}, requires => obs_hd_cons_requires, ensures => obs_hd_cons_ensures
+}).
+-proof(
+    ~"""
+sorry
+"""
+).
+
+-law(#{
+    name => {obs_tl_cons, [x, s]}, requires => obs_tl_cons_requires, ensures => obs_tl_cons_ensures
+}).
+-proof(
+    ~"""
+sorry
+"""
+).
+
+-law(#{
+    name => {obs_length_cons, [x, s]},
+    requires => obs_length_cons_requires,
+    ensures => obs_length_cons_ensures
+}).
+-proof(
+    ~"""
+sorry
+"""
+).
+
 %% Predicates
 
 new_matches_list_ensures() -> elements(skew_list:new()) =:= [].
 
 new_preserves_valid_ensures() -> is_valid(skew_list:new()).
+
+cons_matches_list_requires(_X, S) -> is_valid(S).
+cons_matches_list_ensures(X, S) -> elements(skew_list:cons(X, S)) =:= [X | elements(S)].
+
+cons_preserves_valid_requires(_X, S) -> is_valid(S).
+cons_preserves_valid_ensures(X, S) -> is_valid(skew_list:cons(X, S)).
+
+hd_matches_erlang_requires(S) -> is_valid(S) andalso skew_list:length(S) > 0.
+hd_matches_erlang_ensures(S) -> skew_list:hd(S) =:= erlang:hd(elements(S)).
+
+hd_raises_like_erlang_requires(S) -> is_valid(S).
+hd_raises_like_erlang_ensures(S) ->
+    (try skew_list:hd(S) of
+        V -> {ok, V}
+    catch
+        C:R -> {C, R}
+    end) =:=
+        (try erlang:hd(elements(S)) of
+            V -> {ok, V}
+        catch
+            C:R -> {C, R}
+        end).
+
+tl_matches_erlang_requires(S) -> is_valid(S) andalso skew_list:length(S) > 0.
+tl_matches_erlang_ensures(S) -> elements(skew_list:tl(S)) =:= erlang:tl(elements(S)).
+
+tl_raises_like_erlang_requires(S) -> is_valid(S).
+tl_raises_like_erlang_ensures(S) ->
+    (try skew_list:tl(S) of
+        V -> {ok, elements(V)}
+    catch
+        C:R -> {C, R}
+    end) =:=
+        (try erlang:tl(elements(S)) of
+            V -> {ok, V}
+        catch
+            C:R -> {C, R}
+        end).
+
+tl_preserves_valid_requires(S) -> is_valid(S) andalso skew_list:length(S) > 0.
+tl_preserves_valid_ensures(S) -> is_valid(skew_list:tl(S)).
+
+length_matches_erlang_requires(S) -> is_valid(S).
+length_matches_erlang_ensures(S) -> skew_list:length(S) =:= erlang:length(elements(S)).
+
+to_list_matches_list_requires(S) -> is_valid(S).
+to_list_matches_list_ensures(S) -> skew_list:to_list(S) =:= elements(S).
+
+from_list_matches_list_requires(L) -> is_proper(L).
+from_list_matches_list_ensures(L) -> elements(skew_list:from_list(L)) =:= L.
+
+from_list_raises_like_erlang_ensures(L) ->
+    (try skew_list:from_list(L) of
+        _ -> ok
+    catch
+        C:R -> {C, R}
+    end) =:=
+        (try erlang:length(L) of
+            _ -> ok
+        catch
+            C:R -> {C, R}
+        end).
+
+from_list_preserves_valid_requires(L) -> is_proper(L).
+from_list_preserves_valid_ensures(L) -> is_valid(skew_list:from_list(L)).
+
+equal_iff_elements_equal_requires(S1, S2) -> is_valid(S1) andalso is_valid(S2).
+equal_iff_elements_equal_ensures(S1, S2) -> (S1 =:= S2) =:= (elements(S1) =:= elements(S2)).
+
+obs_hd_cons_requires(_X, S) -> is_valid(S).
+obs_hd_cons_ensures(X, S) -> skew_list:hd(skew_list:cons(X, S)) =:= X.
+
+obs_tl_cons_requires(_X, S) -> is_valid(S).
+obs_tl_cons_ensures(X, S) -> skew_list:tl(skew_list:cons(X, S)) =:= S.
+
+obs_length_cons_requires(_X, S) -> is_valid(S).
+obs_length_cons_ensures(X, S) -> skew_list:length(skew_list:cons(X, S)) =:= skew_list:length(S) + 1.
 
 %% Trusted helpers. A maintainer reviews these before laws use them.
 
@@ -84,3 +361,8 @@ tree_ok(_, _) ->
 
 sum_sizes([]) -> 0;
 sum_sizes([{W, _} | Rest]) -> W + sum_sizes(Rest).
+
+-doc "True for a proper list.".
+is_proper([]) -> true;
+is_proper([_ | T]) -> is_proper(T);
+is_proper(_) -> false.

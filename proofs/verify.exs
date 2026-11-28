@@ -10,12 +10,18 @@ defmodule Verify do
   # Laws each export needs, per the Law catalogue rule in
   # docs/designs/skew_list.md. proofs/LAWS.md mirrors this map.
   @catalogue %{
-    {:new, 0} => [:matches, :preserves_valid]
+    {:new, 0} => [:matches, :preserves_valid],
+    {:cons, 2} => [:matches, :preserves_valid],
+    {:hd, 1} => [:matches, :raises_like],
+    {:tl, 1} => [:matches, :raises_like, :preserves_valid],
+    {:length, 1} => [:matches],
+    {:to_list, 1} => [:matches],
+    {:from_list, 1} => [:matches, :raises_like, :preserves_valid]
   }
 
   # Layer 1 files, in load order, then the Layer 2 prelude.
-  @layer1 ~w(Tree Errors SkewList Oracles Ops Correct)
-  @postludes ~w(OracleLinks Refinement)
+  @layer1 ~w(Tree Errors SkewList Oracles Ops Correct Sizes Valid)
+  @postludes ~w(LawHelpers OracleLinks Refinement)
 
   def main(args) do
     unpinned? = "--allow-unpinned" in args
@@ -37,7 +43,8 @@ defmodule Verify do
           ),
         termination_suffixes: %{},
         cache: not ci?,
-        debug_dir: Path.join(@here, "debug")
+        debug_dir: Path.join(@here, "debug"),
+        debug: if(System.get_env("LYNX_DEBUG_LEAN"), do: :lean, else: nil)
       )
 
     print(reports)

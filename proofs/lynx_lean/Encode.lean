@@ -22,9 +22,18 @@ def encodeSpine : List (Nat × Tree Lynx.Term) → Lynx.Term
 def encode (s : SkewList Lynx.Term) : Lynx.Term :=
   .tuple #[.atom "skew_list", .integer s.len, encodeSpine s.trees]
 
-def encodeList : List Lynx.Term → Lynx.Term
-  | [] => .nil
-  | x :: xs => .cons x (encodeList xs)
+/-- `xs` consed onto `acc`. -/
+def encodeListOnto : List Lynx.Term → Lynx.Term → Lynx.Term
+  | [], acc => acc
+  | x :: xs, acc => .cons x (encodeListOnto xs acc)
+
+def encodeList (xs : List Lynx.Term) : Lynx.Term := encodeListOnto xs .nil
+
+theorem encodeListOnto_append (xs ys : List Lynx.Term) (acc : Lynx.Term) :
+    encodeListOnto (xs ++ ys) acc = encodeListOnto xs (encodeListOnto ys acc) := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp [encodeListOnto, ih]
 
 def encodeError : SkewError → Lynx.Exception
   | .functionClause => .error (.atom "function_clause")

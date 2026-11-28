@@ -7,7 +7,9 @@ O(log n) `nth`, `update` and `nthtail`. Positions are 1-based and argument
 order follows `lists`.
 """.
 
--export([new/0]).
+-compile({no_auto_import, [length/1, hd/1, tl/1]}).
+
+-export([new/0, cons/2, hd/1, tl/1, length/1, to_list/1, from_list/1]).
 -export_type([skew_list/0, skew_list/1]).
 
 %% {skew_list, Len, Trees}. Trees is a list of {W, Tree} with sizes of the
@@ -25,3 +27,79 @@ Oracle: `[]`.
 """.
 -spec new() -> skew_list(none()).
 new() -> {skew_list, 0, []}.
+
+-doc """
+Adds `X` at the front. O(1).
+
+Oracle: `[X | L]`.
+""".
+-spec cons(T, skew_list(T)) -> skew_list(T).
+cons(X, {skew_list, Len, [{W, T1}, {W, T2} | Rest]}) ->
+    {skew_list, Len + 1, [{1 + W + W, {X, T1, T2}} | Rest]};
+cons(X, {skew_list, Len, Trees}) ->
+    {skew_list, Len + 1, [{1, X} | Trees]}.
+
+-doc """
+Returns the first element. O(1).
+
+Oracle: `erlang:hd/1`; raises `badarg` on an empty list.
+""".
+-spec hd(skew_list(T)) -> T.
+hd({skew_list, _Len, Trees = []}) -> erlang:hd(Trees);
+hd({skew_list, _Len, [{1, X} | _]}) -> X;
+hd({skew_list, _Len, [{_W, {X, _L, _R}} | _]}) -> X.
+
+-doc """
+Returns the list without its first element. O(1).
+
+Oracle: `erlang:tl/1`; raises `badarg` on an empty list.
+""".
+-spec tl(skew_list(T)) -> skew_list(T).
+tl({skew_list, _Len, Trees = []}) ->
+    erlang:tl(Trees);
+tl({skew_list, Len, [{1, _X} | Rest]}) ->
+    {skew_list, Len - 1, Rest};
+tl({skew_list, Len, [{W, {_X, L, R}} | Rest]}) ->
+    Half = W div 2,
+    {skew_list, Len - 1, [{Half, L}, {Half, R} | Rest]}.
+
+-doc """
+Returns the number of elements. O(1).
+
+Oracle: `erlang:length/1`.
+""".
+-spec length(skew_list()) -> non_neg_integer().
+length({skew_list, Len, _Trees}) -> Len.
+
+-doc """
+Returns the elements as a plain list, in order. O(n).
+""".
+-spec to_list(skew_list(T)) -> [T].
+to_list({skew_list, _Len, Trees}) -> to_list_spine(Trees).
+
+to_list_spine([]) -> [];
+to_list_spine([{W, T} | Rest]) -> to_list_tree(W, T, to_list_spine(Rest)).
+
+to_list_tree(1, X, Acc) ->
+    [X | Acc];
+to_list_tree(W, {X, L, R}, Acc) ->
+    Half = W div 2,
+    [X | to_list_tree(Half, L, to_list_tree(Half, R, Acc))].
+
+-doc """
+Builds a skew list holding the elements of `L` in order. O(length(L)).
+
+Raises `badarg` when `L` is not a proper list, as `erlang:length/1` does.
+""".
+-spec from_list([T]) -> skew_list(T).
+from_list(L) ->
+    _ = erlang:length(L),
+    from_list_rev(lists_reverse(L, []), new()).
+
+%% Builds from the end so every cons keeps the canonical shape.
+from_list_rev([], S) -> S;
+from_list_rev([X | Rest], S) -> from_list_rev(Rest, cons(X, S)).
+
+%% Local reverse: this module calls no lists functions.
+lists_reverse([], Acc) -> Acc;
+lists_reverse([X | Rest], Acc) -> lists_reverse(Rest, [X | Acc]).
