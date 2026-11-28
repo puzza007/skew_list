@@ -443,15 +443,7 @@ exact SkewProofs.is_valid_encode _ (SkewModel.SkewList.append_spec m1 hv2).1
 }).
 -proof(
     ~"""
-obtain ⟨b, hb⟩ := requires
-refine ⟨b, fun depth hd => ?_⟩
-have r := hb depth hd
-simp only [Lynx.apply_eq] at r ⊢
-generalize Lynx.Dispatcher.ofTable Erlang.program.fun_table depth = D at r ⊢
-simp only [«foldl_matches_lists_requires/3», Lynx.Term.true] at r
-rw [Lynx.Except.andAlso_eq_true] at r
-obtain ⟨hv, hret⟩ := r
-obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ hv
+apply_law_intro «foldl_matches_lists_requires/3»
 simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «foldl_returns/3»] at hret
 cases hl : Erlang.lists.«foldl/3» D f acc (SkewProofs.encodeList m.toList) with
 | ok v =>
@@ -471,24 +463,16 @@ cases hl : Erlang.lists.«foldl/3» D f acc (SkewProofs.encodeList m.toList) wit
 }).
 -proof(
     ~"""
-obtain ⟨b, hb⟩ := requires
-refine ⟨b, fun depth hd => ?_⟩
-have r := hb depth hd
-simp only [Lynx.apply_eq] at r ⊢
-generalize Lynx.Dispatcher.ofTable Erlang.program.fun_table depth = D at r ⊢
-simp only [«foldl_raises_like_lists_requires/3», Lynx.Term.true] at r
-rw [Lynx.Except.andAlso_eq_true] at r
-obtain ⟨hv, hfin⟩ := r
-obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ hv
-simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «foldl_finishes/3»] at hfin
+apply_law_intro «foldl_raises_like_lists_requires/3»
+simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «foldl_finishes/3»] at hret
 simp only [«foldl_raises_like_lists_ensures/3», bind, Except.bind, SkewProofs.foldl_agrees D f acc m hm,
   SkewProofs.elements_encode _ hm.1]
 cases hl : Erlang.lists.«foldl/3» D f acc (SkewProofs.encodeList m.toList) with
 | ok v => simp only [Lynx.Except.tryWith]; exact Erlang.erlang.«=:=/2_self» _
 | error e =>
-  rw [hl] at hfin
+  rw [hl] at hret
   cases e with
-  | exhausted => simp [Lynx.Except.tryWith] at hfin
+  | exhausted => simp [Lynx.Except.tryWith] at hret
   | _ => simp only [Lynx.Except.tryWith]; exact Erlang.erlang.«=:=/2_self» _
 """
 ).
@@ -500,15 +484,7 @@ cases hl : Erlang.lists.«foldl/3» D f acc (SkewProofs.encodeList m.toList) wit
 }).
 -proof(
     ~"""
-obtain ⟨b, hb⟩ := requires
-refine ⟨b, fun depth hd => ?_⟩
-have r := hb depth hd
-simp only [Lynx.apply_eq] at r ⊢
-generalize Lynx.Dispatcher.ofTable Erlang.program.fun_table depth = D at r ⊢
-simp only [«foldr_matches_lists_requires/3», Lynx.Term.true] at r
-rw [Lynx.Except.andAlso_eq_true] at r
-obtain ⟨hv, hret⟩ := r
-obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ hv
+apply_law_intro «foldr_matches_lists_requires/3»
 simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «foldr_returns/3»] at hret
 cases hl : Erlang.lists.«foldr/3» D f acc (SkewProofs.encodeList m.toList) with
 | ok v =>
@@ -528,24 +504,16 @@ cases hl : Erlang.lists.«foldr/3» D f acc (SkewProofs.encodeList m.toList) wit
 }).
 -proof(
     ~"""
-obtain ⟨b, hb⟩ := requires
-refine ⟨b, fun depth hd => ?_⟩
-have r := hb depth hd
-simp only [Lynx.apply_eq] at r ⊢
-generalize Lynx.Dispatcher.ofTable Erlang.program.fun_table depth = D at r ⊢
-simp only [«foldr_raises_like_lists_requires/3», Lynx.Term.true] at r
-rw [Lynx.Except.andAlso_eq_true] at r
-obtain ⟨hv, hfin⟩ := r
-obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ hv
-simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «foldr_finishes/3»] at hfin
+apply_law_intro «foldr_raises_like_lists_requires/3»
+simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «foldr_finishes/3»] at hret
 simp only [«foldr_raises_like_lists_ensures/3», bind, Except.bind, SkewProofs.foldr_agrees D f acc m hm,
   SkewProofs.elements_encode _ hm.1]
 cases hl : Erlang.lists.«foldr/3» D f acc (SkewProofs.encodeList m.toList) with
 | ok v => simp only [Lynx.Except.tryWith]; exact Erlang.erlang.«=:=/2_self» _
 | error e =>
-  rw [hl] at hfin
+  rw [hl] at hret
   cases e with
-  | exhausted => simp [Lynx.Except.tryWith] at hfin
+  | exhausted => simp [Lynx.Except.tryWith] at hret
   | _ => simp only [Lynx.Except.tryWith]; exact Erlang.erlang.«=:=/2_self» _
 """
 ).
@@ -557,15 +525,7 @@ cases hl : Erlang.lists.«foldr/3» D f acc (SkewProofs.encodeList m.toList) wit
 }).
 -proof(
     ~"""
-obtain ⟨b, hb⟩ := requires
-refine ⟨b, fun depth hd => ?_⟩
-have r := hb depth hd
-simp only [Lynx.apply_eq] at r ⊢
-generalize Lynx.Dispatcher.ofTable Erlang.program.fun_table depth = D at r ⊢
-simp only [«map_matches_lists_requires/2», Lynx.Term.true] at r
-rw [Lynx.Except.andAlso_eq_true] at r
-obtain ⟨hv, hret⟩ := r
-obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ hv
+apply_law_intro «map_matches_lists_requires/2»
 simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «map_returns/2»] at hret
 rcases SkewProofs.map_agrees D f m hm with ⟨m', hv', hs, hl⟩ | ⟨e, hs, hl⟩
 · simp only [«map_matches_lists_ensures/2», bind, Except.bind, hs, hl, SkewProofs.elements_encode _ hv'.1,
@@ -583,15 +543,7 @@ rcases SkewProofs.map_agrees D f m hm with ⟨m', hv', hs, hl⟩ | ⟨e, hs, hl�
 }).
 -proof(
     ~"""
-obtain ⟨b, hb⟩ := requires
-refine ⟨b, fun depth hd => ?_⟩
-have r := hb depth hd
-simp only [Lynx.apply_eq] at r ⊢
-generalize Lynx.Dispatcher.ofTable Erlang.program.fun_table depth = D at r ⊢
-simp only [«map_raises_like_lists_requires/2», Lynx.Term.true] at r
-rw [Lynx.Except.andAlso_eq_true] at r
-obtain ⟨hv, hret⟩ := r
-obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ hv
+apply_law_intro «map_raises_like_lists_requires/2»
 simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «map_finishes/2»] at hret
 rcases SkewProofs.map_agrees D f m hm with ⟨m', hv', hs, hl⟩ | ⟨e, hs, hl⟩
 · simp only [«map_raises_like_lists_ensures/2», bind, Except.bind, hs, hl, SkewProofs.elements_encode _ hv'.1,
@@ -614,15 +566,7 @@ rcases SkewProofs.map_agrees D f m hm with ⟨m', hv', hs, hl⟩ | ⟨e, hs, hl�
 }).
 -proof(
     ~"""
-obtain ⟨b, hb⟩ := requires
-refine ⟨b, fun depth hd => ?_⟩
-have r := hb depth hd
-simp only [Lynx.apply_eq] at r ⊢
-generalize Lynx.Dispatcher.ofTable Erlang.program.fun_table depth = D at r ⊢
-simp only [«map_preserves_valid_requires/2», Lynx.Term.true] at r
-rw [Lynx.Except.andAlso_eq_true] at r
-obtain ⟨hv, hret⟩ := r
-obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ hv
+apply_law_intro «map_preserves_valid_requires/2»
 simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «map_returns/2»] at hret
 rcases SkewProofs.map_agrees D f m hm with ⟨m', hv', hs, hl⟩ | ⟨e, hs, hl⟩
 · simp only [«map_preserves_valid_ensures/2», bind, Except.bind, hs]
@@ -639,15 +583,7 @@ rcases SkewProofs.map_agrees D f m hm with ⟨m', hv', hs, hl⟩ | ⟨e, hs, hl�
 }).
 -proof(
     ~"""
-obtain ⟨b, hb⟩ := requires
-refine ⟨b, fun depth hd => ?_⟩
-have r := hb depth hd
-simp only [Lynx.apply_eq] at r ⊢
-generalize Lynx.Dispatcher.ofTable Erlang.program.fun_table depth = D at r ⊢
-simp only [«filter_matches_lists_requires/2», Lynx.Term.true] at r
-rw [Lynx.Except.andAlso_eq_true] at r
-obtain ⟨hv, hret⟩ := r
-obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ hv
+apply_law_intro «filter_matches_lists_requires/2»
 simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «filter_returns/2»] at hret
 rcases SkewProofs.filter_agrees D f m hm with ⟨r, hs, hl⟩ | ⟨e, hs, hl⟩
 · simp only [«filter_matches_lists_ensures/2», bind, Except.bind, hs, hl, SkewProofs.elements_encode _ (SkewModel.SkewList.fromList_valid r).1, SkewModel.SkewList.fromList_correct,
@@ -665,15 +601,7 @@ rcases SkewProofs.filter_agrees D f m hm with ⟨r, hs, hl⟩ | ⟨e, hs, hl⟩
 }).
 -proof(
     ~"""
-obtain ⟨b, hb⟩ := requires
-refine ⟨b, fun depth hd => ?_⟩
-have r := hb depth hd
-simp only [Lynx.apply_eq] at r ⊢
-generalize Lynx.Dispatcher.ofTable Erlang.program.fun_table depth = D at r ⊢
-simp only [«filter_raises_like_lists_requires/2», Lynx.Term.true] at r
-rw [Lynx.Except.andAlso_eq_true] at r
-obtain ⟨hv, hret⟩ := r
-obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ hv
+apply_law_intro «filter_raises_like_lists_requires/2»
 simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «filter_finishes/2»] at hret
 rcases SkewProofs.filter_agrees D f m hm with ⟨r, hs, hl⟩ | ⟨e, hs, hl⟩
 · simp only [«filter_raises_like_lists_ensures/2», bind, Except.bind, hs, hl, SkewProofs.elements_encode _ (SkewModel.SkewList.fromList_valid r).1, SkewModel.SkewList.fromList_correct,
@@ -696,15 +624,7 @@ rcases SkewProofs.filter_agrees D f m hm with ⟨r, hs, hl⟩ | ⟨e, hs, hl⟩
 }).
 -proof(
     ~"""
-obtain ⟨b, hb⟩ := requires
-refine ⟨b, fun depth hd => ?_⟩
-have r := hb depth hd
-simp only [Lynx.apply_eq] at r ⊢
-generalize Lynx.Dispatcher.ofTable Erlang.program.fun_table depth = D at r ⊢
-simp only [«filter_preserves_valid_requires/2», Lynx.Term.true] at r
-rw [Lynx.Except.andAlso_eq_true] at r
-obtain ⟨hv, hret⟩ := r
-obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ hv
+apply_law_intro «filter_preserves_valid_requires/2»
 simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «filter_returns/2»] at hret
 rcases SkewProofs.filter_agrees D f m hm with ⟨r, hs, hl⟩ | ⟨e, hs, hl⟩
 · simp only [«filter_preserves_valid_ensures/2», bind, Except.bind, hs]

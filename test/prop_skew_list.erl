@@ -163,45 +163,51 @@ traced(Run) ->
 
 sized_seq() -> ?LET(N, range(0, 64), lists:seq(1, N)).
 
-prop_foldl_call_order() ->
+%% Mk(Stop, Class) builds the recording fun; Skew and Lists run it over the
+%% skew list and the plain list. Sizes 0 to 64 cover every spine shape.
+call_order(Mk, Classes, Skew, Lists) ->
     ?FORALL(
         {L, Stop, Class},
-        {sized_seq(), range(0, 65), oneof([error, throw, exit])},
+        {sized_seq(), range(0, 65), oneof(Classes)},
         begin
-            F = recorder(Stop, Class),
+            F = Mk(Stop, Class),
             S = skew_list:from_list(L),
-            traced(fun() -> skew_list:foldl(F, start, S) end) =:=
-                traced(fun() -> lists:foldl(F, start, L) end)
+            traced(fun() -> Skew(F, S) end) =:= traced(fun() -> Lists(F, L) end)
         end
     ).
 
-prop_foldr_call_order() ->
-    ?FORALL(
-        {L, Stop, Class},
-        {sized_seq(), range(0, 65), oneof([error, throw, exit])},
-        begin
-            F = recorder(Stop, Class),
-            S = skew_list:from_list(L),
-            traced(fun() -> skew_list:foldr(F, start, S) end) =:=
-                traced(fun() -> lists:foldr(F, start, L) end)
+-define(RAISES, [error, throw, exit]).
+
+prop_foldl_call_order() ->
+    call_order(
+        fun recorder/2, ?RAISES, fun(F, S) -> skew_list:foldl(F, start, S) end, fun(F, L) ->
+            lists:foldl(F, start, L)
         end
+    ).
+prop_foldr_call_order() ->
+    call_order(
+        fun recorder/2, ?RAISES, fun(F, S) -> skew_list:foldr(F, start, S) end, fun(F, L) ->
+            lists:foldr(F, start, L)
+        end
+    ).
+prop_map_call_order() ->
+    call_order(
+        fun recorder1/2,
+        ?RAISES,
+        fun(F, S) -> skew_list:to_list(skew_list:map(F, S)) end,
+        fun lists:map/2
+    ).
+prop_filter_call_order() ->
+    call_order(
+        fun recorder_pred/2,
+        [bad | ?RAISES],
+        fun(F, S) -> skew_list:to_list(skew_list:filter(F, S)) end,
+        fun lists:filter/2
     ).
 
 recorder1(Stop, Class) ->
     F = recorder(Stop, Class),
     fun(X) -> F(X, none) end.
-
-prop_map_call_order() ->
-    ?FORALL(
-        {L, Stop, Class},
-        {sized_seq(), range(0, 65), oneof([error, throw, exit])},
-        begin
-            F = recorder1(Stop, Class),
-            S = skew_list:from_list(L),
-            Skew = fun() -> skew_list:to_list(skew_list:map(F, S)) end,
-            traced(Skew) =:= traced(fun() -> lists:map(F, L) end)
-        end
-    ).
 
 %% Records each call; keeps multiples of 3, raises at Stop, or returns a
 %% non-boolean at Stop when Class is bad.
@@ -214,18 +220,6 @@ recorder_pred(Stop, Class) ->
             {false, _} -> X rem 3 =:= 0
         end
     end.
-
-prop_filter_call_order() ->
-    ?FORALL(
-        {L, Stop, Class},
-        {sized_seq(), range(0, 65), oneof([error, throw, exit, bad])},
-        begin
-            F = recorder_pred(Stop, Class),
-            S = skew_list:from_list(L),
-            Skew = fun() -> skew_list:to_list(skew_list:filter(F, S)) end,
-            traced(Skew) =:= traced(fun() -> lists:filter(F, L) end)
-        end
-    ).
 
 prop_append_matches_lists() ->
     ?FORALL({S1, S2}, {skew(), skew()}, law(append_matches_lists, [S1, S2])).

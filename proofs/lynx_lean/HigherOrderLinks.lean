@@ -4,6 +4,22 @@ open SkewModel
 
 /-! Tier 2 refinement and oracle links, each for every dispatcher `d`. -/
 
+set_option hygiene false in
+/-- Opens a higher-order law proof: takes the `requires` bound, fixes the
+dispatcher as `D`, splits `is_valid(S) andalso <oracle helper>` into `hv` and
+`hret`, and replaces `S` by `encode m` with `hm : m.Valid`. Hygiene is off so
+the proof can use those names. -/
+macro "apply_law_intro" req:ident : tactic => `(tactic| (
+  obtain ⟨b, hb⟩ := requires
+  refine ⟨b, fun depth hd => ?_⟩
+  have r := hb depth hd
+  simp only [Lynx.apply_eq] at r ⊢
+  generalize Lynx.Dispatcher.ofTable Erlang.program.fun_table depth = D at r ⊢
+  simp only [$req:ident, Lynx.Term.true] at r
+  rw [Lynx.Except.andAlso_eq_true] at r
+  obtain ⟨hv, hret⟩ := r
+  obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ hv))
+
 /-- How the translated code calls `F` with an element and an accumulator. -/
 abbrev call2 (d : Lynx.Dispatcher) (f : Lynx.Term) (x a : Lynx.Term) : Except Lynx.Exception Lynx.Term :=
   Lynx.Dispatcher.pure d f #[x, a]
@@ -62,13 +78,18 @@ theorem is_function_link (f : Lynx.Term) (n : Nat) :
     Erlang.erlang.«is_function/2» f (.integer n) = .ok (if isFun f n then Lynx.Term.true else Lynx.Term.false) := by
   cases f <;> simp [Erlang.erlang.«is_function/2», isFun, show ¬ ((n : Int) < 0) by omega, Int.natCast_inj]
 
+/-- `erlang:is_function/2` at the two arities the translated code tests. -/
+theorem is_function_1 (f : Lynx.Term) : Erlang.erlang.«is_function/2» f (.integer 1) =
+    .ok (if isFun f 1 then Lynx.Term.true else Lynx.Term.false) := is_function_link f 1
+
+theorem is_function_2 (f : Lynx.Term) : Erlang.erlang.«is_function/2» f (.integer 2) =
+    .ok (if isFun f 2 then Lynx.Term.true else Lynx.Term.false) := is_function_link f 2
+
 theorem foldl_refines (d : Lynx.Dispatcher) (f acc : Lynx.Term) (m : SkewList Lynx.Term) (hv : m.Valid) :
     Erlang.skew_list.«foldl/3» d f acc (encode m) =
       if isFun f 2 then m.foldlM (call2 d f) acc
       else .error (.error (.atom "function_clause")) := by
-  have h2 : Erlang.erlang.«is_function/2» f (.integer 2) =
-      .ok (if isFun f 2 then Lynx.Term.true else Lynx.Term.false) := is_function_link f 2
-  simp only [Erlang.skew_list.«foldl/3», encode, h2, Lynx.Except.guard, Lynx.Except.tryWith]
+  simp only [Erlang.skew_list.«foldl/3», encode, is_function_2, Lynx.Except.guard, Lynx.Except.tryWith]
   by_cases hf : isFun f 2
   · simp [hf, Lynx.Term.true, foldl_spine_encode d f m.trees acc hv.1, SkewList.foldlM]
   · simp [hf, Lynx.Term.false]
@@ -91,9 +112,7 @@ theorem foldl_link (d : Lynx.Dispatcher) (f acc : Lynx.Term) (xs : List Lynx.Ter
     Erlang.lists.«foldl/3» d f acc (encodeList xs) =
       if isFun f 2 then xs.foldlM (fun a x => call2 d f x a) acc
       else .error (.error (.atom "function_clause")) := by
-  have h2 : Erlang.erlang.«is_function/2» f (.integer 2) =
-      .ok (if isFun f 2 then Lynx.Term.true else Lynx.Term.false) := is_function_link f 2
-  simp only [Erlang.lists.«foldl/3», h2, Lynx.Except.guard, Lynx.Except.tryWith]
+  simp only [Erlang.lists.«foldl/3», is_function_2, Lynx.Except.guard, Lynx.Except.tryWith]
   by_cases hf : isFun f 2
   · simp only [hf, if_true, Lynx.Term.true]
     cases xs with
@@ -160,9 +179,7 @@ theorem foldr_refines (d : Lynx.Dispatcher) (f acc : Lynx.Term) (m : SkewList Ly
     Erlang.skew_list.«foldr/3» d f acc (encode m) =
       if isFun f 2 then m.foldrM (call2 d f) acc
       else .error (.error (.atom "function_clause")) := by
-  have h2 : Erlang.erlang.«is_function/2» f (.integer 2) =
-      .ok (if isFun f 2 then Lynx.Term.true else Lynx.Term.false) := is_function_link f 2
-  simp only [Erlang.skew_list.«foldr/3», encode, h2, Lynx.Except.guard, Lynx.Except.tryWith]
+  simp only [Erlang.skew_list.«foldr/3», encode, is_function_2, Lynx.Except.guard, Lynx.Except.tryWith]
   by_cases hf : isFun f 2
   · simp [hf, Lynx.Term.true, foldr_spine_encode d f m.trees acc hv.1, SkewList.foldrM]
   · simp [hf, Lynx.Term.false]
@@ -181,9 +198,7 @@ theorem foldr_link (d : Lynx.Dispatcher) (f acc : Lynx.Term) (xs : List Lynx.Ter
     Erlang.lists.«foldr/3» d f acc (encodeList xs) =
       if isFun f 2 then xs.foldrM (call2 d f) acc
       else .error (.error (.atom "function_clause")) := by
-  have h2 : Erlang.erlang.«is_function/2» f (.integer 2) =
-      .ok (if isFun f 2 then Lynx.Term.true else Lynx.Term.false) := is_function_link f 2
-  simp only [Erlang.lists.«foldr/3», h2, Lynx.Except.guard, Lynx.Except.tryWith]
+  simp only [Erlang.lists.«foldr/3», is_function_2, Lynx.Except.guard, Lynx.Except.tryWith]
   by_cases hf : isFun f 2
   · simp [hf, Lynx.Term.true, foldr_1_link d f xs acc]
   · simp [hf, Lynx.Term.false]
@@ -257,9 +272,7 @@ theorem map_refines (d : Lynx.Dispatcher) (f : Lynx.Term) (m : SkewList Lynx.Ter
     Erlang.skew_list.«map/2» d f (encode m) =
       if isFun f 1 then encode <$> m.mapM (call1 d f)
       else .error (.error (.atom "function_clause")) := by
-  have h1 : Erlang.erlang.«is_function/2» f (.integer 1) =
-      .ok (if isFun f 1 then Lynx.Term.true else Lynx.Term.false) := is_function_link f 1
-  simp only [Erlang.skew_list.«map/2», encode, h1, Lynx.Except.guard, Lynx.Except.tryWith]
+  simp only [Erlang.skew_list.«map/2», encode, is_function_1, Lynx.Except.guard, Lynx.Except.tryWith]
   by_cases hf : isFun f 1
   · simp only [hf, if_true, Lynx.Term.true, map_spine_encode d f m.trees hv.1, SkewList.mapM, bind,
       Except.bind]
@@ -284,9 +297,7 @@ theorem map_link (d : Lynx.Dispatcher) (f : Lynx.Term) (xs : List Lynx.Term) :
     Erlang.lists.«map/2» d f (encodeList xs) =
       if isFun f 1 then encodeList <$> xs.mapM (call1 d f)
       else .error (.error (.atom "function_clause")) := by
-  have h1 : Erlang.erlang.«is_function/2» f (.integer 1) =
-      .ok (if isFun f 1 then Lynx.Term.true else Lynx.Term.false) := is_function_link f 1
-  simp only [Erlang.lists.«map/2», h1, Lynx.Except.guard, Lynx.Except.tryWith]
+  simp only [Erlang.lists.«map/2», is_function_1, Lynx.Except.guard, Lynx.Except.tryWith]
   by_cases hf : isFun f 1
   · simp only [hf, if_true, Lynx.Term.true]
     cases xs with
@@ -416,9 +427,7 @@ theorem filter_refines (d : Lynx.Dispatcher) (p : Lynx.Term) (m : SkewList Lynx.
     Erlang.skew_list.«filter/2» d p (encode m) =
       if isFun p 1 then (fun ks => encode (SkewList.consAll ks SkewList.new)) <$> m.foldlM (filterStep d p) []
       else .error (.error (.atom "function_clause")) := by
-  have h1 : Erlang.erlang.«is_function/2» p (.integer 1) =
-      .ok (if isFun p 1 then Lynx.Term.true else Lynx.Term.false) := is_function_link p 1
-  simp only [Erlang.skew_list.«filter/2», encode, h1, Lynx.Except.guard, Lynx.Except.tryWith]
+  simp only [Erlang.skew_list.«filter/2», encode, is_function_1, Lynx.Except.guard, Lynx.Except.tryWith]
   by_cases hf : isFun p 1
   · have hs := filter_spine_encode d p m.trees [] hv.1
     simp only [encodeList, encodeListOnto] at hs
@@ -465,9 +474,7 @@ theorem filter_link (d : Lynx.Dispatcher) (p : Lynx.Term) (xs : List Lynx.Term) 
     Erlang.lists.«filter/2» d p (encodeList xs) =
       if isFun p 1 then encodeList <$> filterL d p xs
       else .error (.error (.atom "function_clause")) := by
-  have h1 : Erlang.erlang.«is_function/2» p (.integer 1) =
-      .ok (if isFun p 1 then Lynx.Term.true else Lynx.Term.false) := is_function_link p 1
-  simp only [Erlang.lists.«filter/2», h1, Lynx.Except.guard, Lynx.Except.tryWith]
+  simp only [Erlang.lists.«filter/2», is_function_1, Lynx.Except.guard, Lynx.Except.tryWith]
   by_cases hf : isFun p 1
   · simp [hf, Lynx.Term.true, filter_lc_link d p xs]
   · simp [hf, Lynx.Term.false]
