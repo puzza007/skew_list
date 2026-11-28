@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Runs a command with the toolchain pinned in .tool-versions first on PATH.
+# `mise exec` alone is not enough: when PATH already lists other OTPs (global
+# mise config, Homebrew), it does not move its own tools ahead of them, and
+# rebar3 is an escript that runs on whichever `escript` comes first.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+bins=""
+for tool in erl rebar3 elixir; do
+  bins="$bins$(dirname "$(mise which "$tool")"):"
+done
+cd - >/dev/null
+PATH="$bins$PATH" exec "$@"
