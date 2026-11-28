@@ -16,15 +16,15 @@ theorem List.nthtailE_succ {α : Type} (k : Int) (x : α) (xs : List α) (hk : 1
   unfold List.nthtailE
   have e : k.toNat = (k - 1).toNat + 1 := by omega
   by_cases h : k - 1 ≤ xs.length
-  · rw [if_pos (by simp; omega), if_pos (by omega), e, List.drop_succ_cons]
-  · rw [if_neg (by simp; omega), if_neg (by omega)]
+  · rw [ite_eq_left (by simp; omega), ite_eq_left (by omega), e, List.drop_succ_cons]
+  · rw [ite_eq_right (by simp; omega), ite_eq_right (by omega)]
 
 theorem List.nthtailE_nil {α : Type} (k : Int) :
     List.nthtailE k ([] : List α) = if k = 0 then .ok [] else .error .functionClause := by
   unfold List.nthtailE
   by_cases h : k = 0
   · subst h; simp
-  · rw [if_neg (by simp; omega), if_neg h]
+  · rw [ite_eq_right (by simp; omega), ite_eq_right h]
 
 theorem List.nthtailE_one {α : Type} (x : α) (xs : List α) : List.nthtailE 1 (x :: xs) = .ok xs := by
   rw [List.nthtailE_succ 1 x xs (by omega)]; unfold List.nthtailE; simp
@@ -34,7 +34,7 @@ theorem List.nthtailE_zero {α : Type} (xs : List α) : List.nthtailE 0 xs = .ok
 
 theorem List.nthtailE_neg {α : Type} (k : Int) (xs : List α) (h : k < 0) :
     List.nthtailE k xs = .error .functionClause := by
-  unfold List.nthtailE; rw [if_neg (by omega)]
+  unfold List.nthtailE; rw [ite_eq_right (by omega)]
 
 namespace SkewList
 
@@ -149,7 +149,7 @@ theorem nthtail_valid {α : Type} {s s' : SkewList α} (h : s.Valid) {n : Int}
   · obtain ⟨s'', hs, hv, _⟩ := nthtail_spec h hr.1 hr.2
     rw [hs] at hu; cases hu; exact hv
   · have : s.nthtail n = .error .functionClause := by
-      simp only [nthtail]; rw [if_neg (by omega), if_neg (by omega)]
+      simp only [nthtail]; rw [ite_eq_right (by omega), ite_eq_right (by omega)]
     rw [this] at hu; cases hu
 
 theorem nthtail_correct {α : Type} {s : SkewList α} (h : s.Valid) (n : Int) :
@@ -161,7 +161,7 @@ theorem nthtail_correct {α : Type} {s : SkewList α} (h : s.Valid) (n : Int) :
     simp [Except.map, e, List.nthtailE, hr.1, show n ≤ (s.toList.length : Int) by omega]
   · have : s.nthtail n = .error .functionClause := by
       simp only [nthtail]
-      rw [if_neg (by omega), if_neg (by omega)]
+      rw [ite_eq_right (by omega), ite_eq_right (by omega)]
     rw [this]
     simp [Except.map, List.nthtailE]
     omega

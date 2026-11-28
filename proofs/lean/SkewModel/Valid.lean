@@ -72,13 +72,13 @@ theorem consTrees_valid {α : Type} (x : α) (ts : List (Nat × Tree α))
     · have hw := shaped_pos h1
       refine ⟨?_, ?_, ?_⟩
       · intro p hp
-        simp only [consTrees, ite_cond_eq_false _ _ (eq_false heq), List.mem_cons] at hp
+        simp only [consTrees, ite_eq_right_of_eq_false _ _ (eq_false heq), List.mem_cons] at hp
         rcases hp with hp | hp | hp | hp
         · rw [hp]; simp [shaped_leaf]
         · rw [hp]; exact h1
         · rw [hp]; exact h2
         · exact hrest p hp
-      · simp only [consTrees, ite_cond_eq_false _ _ (eq_false heq), List.map, SpineOk, Ascending]
+      · simp only [consTrees, ite_eq_right_of_eq_false _ _ (eq_false heq), List.map, SpineOk, Ascending]
         exact ⟨by omega, by omega, hasc⟩
       · simp [consTrees, heq]; omega
 

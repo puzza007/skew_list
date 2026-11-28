@@ -136,7 +136,7 @@ theorem mapAccLM_append {m : Type → Type} [Monad m] [LawfulMonad m] {α β σ 
     simp only [List.cons_append, mapAccLM, bind_assoc, pure_bind]
     congr 1; funext p
     rw [mapAccLM_append f p.2 xs l2]
-    simp [bind_assoc]
+    simp
 
 theorem mapAccRM_append {m : Type → Type} [Monad m] [LawfulMonad m] {α β σ : Type} (f : α → σ → m (β × σ)) :
     ∀ (s : σ) (l1 l2 : List α), mapAccRM f s (l1 ++ l2) =
@@ -178,10 +178,10 @@ theorem mapAccLM_order {m : Type → Type} [Monad m] [LawfulMonad m] {α β σ :
     simp only [mapAccLM, toList, List.mapAccLM, List.mapAccLM_append, map_bind, bind_assoc, pure_bind, map_pure]
     congr 1; funext p
     rw [← mapAccLM_order f p.2 l]
-    simp only [bind_map_left, map_bind]
+    simp only [bind_map_left]
     congr 1; funext q
     rw [← mapAccLM_order f q.2 r]
-    simp [bind_map_left]
+    simp
 
 theorem mapAccRM_order {m : Type → Type} [Monad m] [LawfulMonad m] {α β σ : Type} (f : α → σ → m (β × σ)) :
     ∀ (s : σ) (t : Tree α), (fun p => (p.1.toList, p.2)) <$> t.mapAccRM f s = List.mapAccRM f s t.toList
@@ -236,7 +236,7 @@ theorem mapAccLM_order {m : Type → Type} [Monad m] [LawfulMonad m] {α β σ :
       bind_map_left, pure_bind]
     congr 1; funext q
     rw [← ih q.2]
-    simp [bind_assoc]
+    simp
 
 theorem mapAccRM_order {m : Type → Type} [Monad m] [LawfulMonad m] {α β σ : Type} (f : α → σ → m (β × σ))
     (s : σ) (sk : SkewList α) : (fun p => (p.1.toList, p.2)) <$> sk.mapAccRM f s = List.mapAccRM f s sk.toList := by
@@ -248,10 +248,10 @@ theorem mapAccRM_order {m : Type → Type} [Monad m] [LawfulMonad m] {α β σ :
     obtain ⟨w, t⟩ := p
     simp only [spineAccRM, List.flatMap_cons, List.mapAccRM_append, bind_assoc, pure_bind]
     rw [← ih s]
-    simp only [bind_map_left, bind_assoc, pure_bind]
+    simp only [bind_assoc, pure_bind]
     congr 1; funext q
     rw [← Tree.mapAccRM_order f q.2 t]
-    simp [bind_map_left]
+    simp
 
 end SkewList
 

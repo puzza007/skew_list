@@ -114,7 +114,7 @@ theorem foldl_link (d : Lynx.Dispatcher) (f acc : Lynx.Term) (xs : List Lynx.Ter
       else .error (.error (.atom "function_clause")) := by
   simp only [Erlang.lists.«foldl/3», is_function_2, Lynx.Except.guard, Lynx.Except.tryWith]
   by_cases hf : isFun f 2
-  · simp only [hf, if_true, Lynx.Term.true]
+  · simp only [hf, ite_true, Lynx.Term.true]
     cases xs with
     | nil => rfl
     | cons x xs =>
@@ -274,7 +274,7 @@ theorem map_refines (d : Lynx.Dispatcher) (f : Lynx.Term) (m : SkewList Lynx.Ter
       else .error (.error (.atom "function_clause")) := by
   simp only [Erlang.skew_list.«map/2», encode, is_function_1, Lynx.Except.guard, Lynx.Except.tryWith]
   by_cases hf : isFun f 1
-  · simp only [hf, if_true, Lynx.Term.true, map_spine_encode d f m.trees hv.1, SkewList.mapM, bind,
+  · simp only [hf, ite_true, Lynx.Term.true, map_spine_encode d f m.trees hv.1, SkewList.mapM, bind,
       Except.bind]
     cases m.trees.mapM (SkewList.mapEntry (call1 d f)) <;> rfl
   · simp [hf, Lynx.Term.false]
@@ -299,7 +299,7 @@ theorem map_link (d : Lynx.Dispatcher) (f : Lynx.Term) (xs : List Lynx.Term) :
       else .error (.error (.atom "function_clause")) := by
   simp only [Erlang.lists.«map/2», is_function_1, Lynx.Except.guard, Lynx.Except.tryWith]
   by_cases hf : isFun f 1
-  · simp only [hf, if_true, Lynx.Term.true]
+  · simp only [hf, ite_true, Lynx.Term.true]
     cases xs with
     | nil => rfl
     | cons x xs =>
@@ -321,7 +321,7 @@ theorem map_agrees (d : Lynx.Dispatcher) (f : Lynx.Term) (m : SkewList Lynx.Term
         Erlang.lists.«map/2» d f (encodeList m.toList) = .error e) := by
   rw [map_refines d f m hv, map_link]
   by_cases hf : isFun f 1
-  · simp only [hf, if_true]
+  · simp only [hf, ite_true]
     have ho := SkewList.mapM_order (call1 d f) m
     rw [← ho]
     cases hm : m.mapM (call1 d f) with
@@ -431,7 +431,7 @@ theorem filter_refines (d : Lynx.Dispatcher) (p : Lynx.Term) (m : SkewList Lynx.
   by_cases hf : isFun p 1
   · have hs := filter_spine_encode d p m.trees [] hv.1
     simp only [encodeList, encodeListOnto] at hs
-    simp only [hf, if_true, Lynx.Term.true, hs, SkewList.foldlM, bind, Except.bind, new_refines]
+    simp only [hf, ite_true, Lynx.Term.true, hs, SkewList.foldlM, bind, Except.bind, new_refines]
     cases m.trees.foldlM (fun a q => q.2.foldlM (filterStep d p) a) [] with
     | error e => rfl
     | ok ks =>
@@ -500,9 +500,9 @@ theorem foldl_filterL (d : Lynx.Dispatcher) (p : Lynx.Term) :
         have ih2 := foldl_filterL d p xs (x :: ks)
         simp only [filterStep, bind, Except.bind, pure, Except.pure] at ih1 ih2
         cases b
-        · simp only [pure, Except.pure, Bool.false_eq_true, if_false]
+        · simp only [pure, Except.pure, Bool.false_eq_true, ite_false]
           exact ih1
-        · simp only [pure, Except.pure, if_true]
+        · simp only [pure, Except.pure, ite_true]
           rw [ih2]
           cases filterL d p xs <;> simp [Functor.map, Except.map]
 
@@ -516,7 +516,7 @@ theorem filter_agrees (d : Lynx.Dispatcher) (p : Lynx.Term) (m : SkewList Lynx.T
         Erlang.lists.«filter/2» d p (encodeList m.toList) = .error e) := by
   rw [filter_refines d p m hv, filter_link]
   by_cases hf : isFun p 1
-  · simp only [hf, if_true, SkewList.foldlM_order, foldl_filterL]
+  · simp only [hf, ite_true, SkewList.foldlM_order, foldl_filterL]
     cases filterL d p m.toList with
     | ok r =>
       refine Or.inl ⟨r, ?_, rfl⟩

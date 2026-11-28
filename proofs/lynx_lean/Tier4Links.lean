@@ -54,7 +54,7 @@ theorem zip_spine_encode : ∀ (as bs : List (Nat × Tree Lynx.Term)), as.map Pr
     simp only [List.map_cons, List.cons.injEq] at hsz
     obtain ⟨rfl, hsz⟩ := hsz
     rw [Erlang.skew_list.«zip_spine/2».eq_def]
-    simp only [encodeSpine, Lynx.Except.guard, Lynx.Except.tryWith, Erlang.erlang.«=:=/2_integers», if_true,
+    simp only [encodeSpine, Lynx.Except.guard, Lynx.Except.tryWith, Erlang.erlang.«=:=/2_integers», ite_true,
       Lynx.Term.true, bind, Except.bind,
       zip_tree_encode w a b (ha (w, a) (by simp)) (hb (w, b) (by simp)),
       zip_spine_encode as bs hsz (fun p hp => ha p (by simp [hp])) (fun p hp => hb p (by simp [hp]))]
@@ -69,7 +69,7 @@ theorem zip_refines (m1 m2 : SkewList Lynx.Term) (h1 : m1.Valid) (h2 : m2.Valid)
     Erlang.erlang.«=:=/2_integers»]
   by_cases hl : m1.len = m2.len
   · have hsz := SkewList.same_sizes h1 h2 hl
-    simp only [show (m2.len : Int) = m1.len by omega, if_true, Lynx.Term.true, bind, Except.bind,
+    simp only [show (m2.len : Int) = m1.len by omega, ite_true, Lynx.Term.true, bind, Except.bind,
       zip_spine_encode m1.trees m2.trees hsz h1.1 h2.1, hl]
     rfl
   · simp [show ¬ ((m2.len : Int) = m1.len) by omega, hl, Lynx.Term.false]
@@ -103,9 +103,9 @@ theorem zip_agrees (m1 m2 : SkewList Lynx.Term) (h1 : m1.Valid) (h2 : m2.Valid) 
   · have hz := SkewList.zipWith_spec pairT h1 h2 hl
     left
     refine ⟨hl, hz.1, by simp [hl], ?_⟩
-    rw [if_pos (by omega), hz.2]
+    rw [ite_eq_left (by omega), hz.2]
   · right
-    exact ⟨by simp [hl], by rw [if_neg (by omega)]⟩
+    exact ⟨by simp [hl], by rw [ite_eq_right (by omega)]⟩
 
 /-! ### unzip -/
 
@@ -479,7 +479,7 @@ theorem mapfoldl_refines (d : Lynx.Dispatcher) (f acc : Lynx.Term) (m : SkewList
       if isFun f 2 then pairOf encode <$> m.mapAccLM (pf d f) acc else .error fcError := by
   simp only [Erlang.skew_list.«mapfoldl/3», encode, is_function_2, Lynx.Except.guard, Lynx.Except.tryWith]
   by_cases hf : isFun f 2
-  · simp only [hf, if_true, Lynx.Term.true, bind, Except.bind, mapfoldl_spine_encode d f m.trees acc hv.1,
+  · simp only [hf, ite_true, Lynx.Term.true, bind, Except.bind, mapfoldl_spine_encode d f m.trees acc hv.1,
       SkewList.mapAccLM]
     cases SkewList.spineAccLM (pf d f) acc m.trees <;> rfl
   · simp [hf, Lynx.Term.false]
@@ -527,7 +527,7 @@ theorem mapfoldl_agrees (d : Lynx.Dispatcher) (f acc : Lynx.Term) (m : SkewList 
         Erlang.lists.«mapfoldl/3» d f acc (encodeList m.toList) = .error e) := by
   rw [mapfoldl_refines d f acc m hv, mapfoldl_link]
   by_cases hf : isFun f 2
-  · simp only [hf, if_true]
+  · simp only [hf, ite_true]
     rw [← SkewList.mapAccLM_order]
     cases hm : m.mapAccLM (pf d f) acc with
     | ok q => exact Or.inl ⟨q.1, q.2, SkewList.mapAccLM_valid _ hv hm, rfl, rfl⟩
@@ -609,7 +609,7 @@ theorem mapfoldr_refines (d : Lynx.Dispatcher) (f acc : Lynx.Term) (m : SkewList
       if isFun f 2 then pairOf encode <$> m.mapAccRM (pf d f) acc else .error fcError := by
   simp only [Erlang.skew_list.«mapfoldr/3», encode, is_function_2, Lynx.Except.guard, Lynx.Except.tryWith]
   by_cases hf : isFun f 2
-  · simp only [hf, if_true, Lynx.Term.true, bind, Except.bind, mapfoldr_spine_encode d f m.trees acc hv.1,
+  · simp only [hf, ite_true, Lynx.Term.true, bind, Except.bind, mapfoldr_spine_encode d f m.trees acc hv.1,
       SkewList.mapAccRM]
     cases SkewList.spineAccRM (pf d f) acc m.trees <;> rfl
   · simp [hf, Lynx.Term.false]
@@ -653,7 +653,7 @@ theorem mapfoldr_agrees (d : Lynx.Dispatcher) (f acc : Lynx.Term) (m : SkewList 
         Erlang.lists.«mapfoldr/3» d f acc (encodeList m.toList) = .error e) := by
   rw [mapfoldr_refines d f acc m hv, mapfoldr_link]
   by_cases hf : isFun f 2
-  · simp only [hf, if_true]
+  · simp only [hf, ite_true]
     rw [← SkewList.mapAccRM_order]
     cases hm : m.mapAccRM (pf d f) acc with
     | ok q => exact Or.inl ⟨q.1, q.2, SkewList.mapAccRM_valid _ hv hm, rfl, rfl⟩

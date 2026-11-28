@@ -184,16 +184,16 @@ theorem nth_tree_encode : ∀ (t : Tree Lynx.Term) (w i : Nat) (y : Lynx.Term), 
     · rw [Erlang.erlang.«div/2_nonneg» _ _ (by omega) (by decide), hdiv]
       simp only [Tree.nthTree] at hy
       by_cases hc : j < w / 2
-      · rw [if_pos hc] at hy
+      · rw [ite_eq_left hc] at hy
         have := nth_tree_encode l (w / 2) j y hl hc hy
         have c1 : ((j + 1 : Nat) : Int) ≤ ((w / 2 : Nat) : Int) := by omega
-        simp only [bind, Except.bind, Erlang.erlang.«=</2_integers», if_pos c1, Erlang.erlang.«-/2_integers»]
+        simp only [bind, Except.bind, Erlang.erlang.«=</2_integers», ite_eq_left c1, Erlang.erlang.«-/2_integers»]
         rw [show ((j + 1 : Nat) : Int) - 1 = (j : Int) by omega]
         exact this
-      · rw [if_neg hc] at hy
+      · rw [ite_eq_right hc] at hy
         have := nth_tree_encode r (w / 2) (j - w / 2) y hr (by omega) hy
         have c1 : ¬ ((j + 1 : Nat) : Int) ≤ ((w / 2 : Nat) : Int) := by omega
-        simp only [bind, Except.bind, Erlang.erlang.«=</2_integers», if_neg c1, Erlang.erlang.«-/2_integers»]
+        simp only [bind, Except.bind, Erlang.erlang.«=</2_integers», ite_eq_right c1, Erlang.erlang.«-/2_integers»]
         rw [show ((j + 1 : Nat) : Int) - 1 - ((w / 2 : Nat) : Int) = ((j - w / 2 : Nat) : Int) by omega]
         exact this
 
@@ -205,11 +205,11 @@ theorem nth_trees_encode : ∀ (ts : List (Nat × Tree Lynx.Term)) (i : Nat) (y 
     have ht : t.Shaped w := hs (w, t) (by simp)
     simp only [SkewList.nthTrees] at hy
     by_cases hc : i < w
-    · rw [if_pos hc] at hy
+    · rw [ite_eq_left hc] at hy
       have := nth_tree_encode t w i y ht hc hy
       simp [Erlang.skew_list.«nth_trees/2», encodeSpine, Lynx.Except.guard, Lynx.Except.tryWith,
         show (i : Int) < w by omega, this]
-    · rw [if_neg hc] at hy
+    · rw [ite_eq_right hc] at hy
       have ih := nth_trees_encode rest (i - w) y (fun p hp => hs p (by simp [hp])) hy
       have e : (i : Int) - w = ((i - w : Nat) : Int) := by omega
       simp [Erlang.skew_list.«nth_trees/2», encodeSpine, Lynx.Except.guard, Lynx.Except.tryWith,
@@ -269,12 +269,12 @@ theorem update_tree_encode : ∀ (t : Tree Lynx.Term) (w i : Nat) (x : Lynx.Term
     by_cases hc : j < w / 2
     · have := update_tree_encode l (w / 2) j x hl hc
       have c1 : ((j + 1 : Nat) : Int) ≤ ((w / 2 : Nat) : Int) := by omega
-      simp only [bind, Except.bind, Erlang.erlang.«=</2_integers», if_pos c1, Erlang.erlang.«-/2_integers»]
+      simp only [bind, Except.bind, Erlang.erlang.«=</2_integers», ite_eq_left c1, Erlang.erlang.«-/2_integers»]
       rw [show ((j + 1 : Nat) : Int) - 1 = (j : Int) by omega, this]
       simp [Tree.updateTree, hc, encodeTree]
     · have := update_tree_encode r (w / 2) (j - w / 2) x hr (by omega)
       have c1 : ¬ ((j + 1 : Nat) : Int) ≤ ((w / 2 : Nat) : Int) := by omega
-      simp only [bind, Except.bind, Erlang.erlang.«=</2_integers», if_neg c1, Erlang.erlang.«-/2_integers»]
+      simp only [bind, Except.bind, Erlang.erlang.«=</2_integers», ite_eq_right c1, Erlang.erlang.«-/2_integers»]
       rw [show ((j + 1 : Nat) : Int) - 1 - ((w / 2 : Nat) : Int) = ((j - w / 2 : Nat) : Int) by omega, this]
       simp [Tree.updateTree, hc, encodeTree]
 
@@ -344,11 +344,11 @@ theorem drop_tree_encode : ∀ (t : Tree Lynx.Term) (w k : Nat) (rest : List (Na
     simp only [Lynx.Except.guard, Lynx.Except.tryWith, bind, Except.bind, hd, Erlang.erlang.«>/2_integers»,
       Erlang.erlang.«-/2_integers», hm, SkewList.dropTree, pure, Except.pure]
     by_cases hc : w / 2 ≤ j
-    · rw [if_pos (show ((w / 2 : Nat) : Int) < ((j + 1 : Nat) : Int) by omega), if_pos hc]
+    · rw [ite_eq_left (show ((w / 2 : Nat) : Int) < ((j + 1 : Nat) : Int) by omega), ite_eq_left hc]
       simp only [Lynx.Term.true]
       rw [show (j : Int) - ((w / 2 : Nat) : Int) = ((j - w / 2 : Nat) : Int) by omega]
       exact drop_tree_encode r (w / 2) (j - w / 2) rest hr (by omega)
-    · rw [if_neg (show ¬ ((w / 2 : Nat) : Int) < ((j + 1 : Nat) : Int) by omega), if_neg hc]
+    · rw [ite_eq_right (show ¬ ((w / 2 : Nat) : Int) < ((j + 1 : Nat) : Int) by omega), ite_eq_right hc]
       simp only [Lynx.Term.false]
       have := drop_tree_encode l (w / 2) j ((w / 2, r) :: rest) hl (by omega)
       simp only [encodeSpine] at this
@@ -363,19 +363,19 @@ theorem drop_trees_encode : ∀ (k : Nat) (ts : List (Nat × Tree Lynx.Term)),
     have ht : t.Shaped w := hs (w, t) (by simp)
     simp only [SkewList.dropTrees]
     by_cases hc : w ≤ k + 1
-    · rw [if_pos hc]
+    · rw [ite_eq_left hc]
       simp at hk
       have ih := drop_trees_encode (k + 1 - w) rest (fun p hp => hs p (by simp [hp])) (by omega)
       have e : ((k + 1 : Nat) : Int) - w = ((k + 1 - w : Nat) : Int) := by omega
       rw [Erlang.skew_list.«drop_trees/2».eq_def]
       simp only [encodeSpine, Erlang.erlang.«>=/2_integers», Erlang.erlang.«-/2_integers»]
-      rw [if_pos (show (w : Int) ≤ ((k + 1 : Nat) : Int) by omega)]
+      rw [ite_eq_left (show (w : Int) ≤ ((k + 1 : Nat) : Int) by omega)]
       simp only [Lynx.Except.guard_ok, Lynx.Term.true, bind, Except.bind, e, ih]
-    · rw [if_neg hc]
+    · rw [ite_eq_right hc]
       have := drop_tree_encode t w (k + 1) rest ht (by omega)
       rw [Erlang.skew_list.«drop_trees/2».eq_def]
       simp only [encodeSpine, Erlang.erlang.«>=/2_integers»]
-      rw [if_neg (show ¬ (w : Int) ≤ ((k + 1 : Nat) : Int) by omega)]
+      rw [ite_eq_right (show ¬ (w : Int) ≤ ((k + 1 : Nat) : Int) by omega)]
       simp only [Lynx.Except.guard_ok, Lynx.Term.false]
       exact this
 
@@ -403,7 +403,7 @@ theorem nthtail_refines (n : Lynx.Term) (m : SkewList Lynx.Term) (hv : m.Valid) 
         rw [hm]
         exact ⟨by omega, rfl⟩
       · have hnt : m.nthtail k = .error .functionClause := by
-          simp only [SkewList.nthtail]; rw [if_neg hz, if_neg hr]
+          simp only [SkewList.nthtail]; rw [ite_eq_right hz, ite_eq_right hr]
         rw [hnt]
         by_cases h1 : 1 ≤ k <;> by_cases h2 : k ≤ m.len
         · exact absurd ⟨h1, h2⟩ hr
@@ -462,7 +462,7 @@ theorem append_refines (m1 m2 : SkewList Lynx.Term) (hv1 : m1.Valid) (hv2 : m2.V
     rw [List.length_append, ← hn1, ← hn2] at hb
     have heq : SkewList.fromList (m1.toList ++ m2.toList) = m1.toList.foldr SkewList.cons m2 :=
       (SkewList.eq_iff_toList_eq (SkewList.fromList_valid _) hsp.1).2 (by rw [SkewList.fromList_correct, hsp.2])
-    simp only [hc, if_true, Lynx.Term.true, pure, Except.pure, hl2, ho]
+    simp only [hc, ite_true, Lynx.Term.true, pure, Except.pure, hl2, ho]
     rw [show ((m1.len : Int) + (m2.len : Int)) = ((m1.len + m2.len : Nat) : Int) by omega]
     rw [← heq, ← hb]
     rfl
@@ -471,7 +471,7 @@ theorem append_refines (m1 m2 : SkewList Lynx.Term) (hv1 : m1.Valid) (hv2 : m2.V
     have hfr := from_list_rev_encode m1.toList.reverse m2
     have heq : List.foldl (fun s x => SkewList.cons x s) m2 m1.toList.reverse = m1.toList.foldr SkewList.cons m2 :=
       SkewList.consAll_eq_foldr _ _
-    simp only [hc, if_false, Lynx.Term.false, pure, Except.pure, hl, hrev, hfr, heq]
+    simp only [hc, ite_false, Lynx.Term.false, pure, Except.pure, hl, hrev, hfr, heq]
     rfl
 
 end SkewProofs

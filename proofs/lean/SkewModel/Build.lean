@@ -28,9 +28,9 @@ theorem fillTree_spec {α : Type} (get : Nat → α) (w i : Nat) (hp : Perfect w
   by_cases hw : w ≤ 1
   · have : w = 1 := by omega
     subst this
-    rw [fillTree, if_pos (Nat.le_refl 1)]
+    rw [fillTree, ite_eq_left (Nat.le_refl 1)]
     exact ⟨by simp [Shaped], rfl⟩
-  · rw [fillTree, if_neg hw]
+  · rw [fillTree, ite_eq_right hw]
     have hh := perfect_half hp (by omega)
     have hodd := perfect_odd hp
     obtain ⟨sl, tl⟩ := fillTree_spec get (w / 2) (i + 1) hh
@@ -44,11 +44,11 @@ termination_by w
 decreasing_by all_goals omega
 
 theorem fillTree_one {α : Type} (get : Nat → α) (i : Nat) : fillTree get 1 i = .leaf (get i) := by
-  rw [fillTree, if_pos (Nat.le_refl 1)]
+  rw [fillTree, ite_eq_left (Nat.le_refl 1)]
 
 theorem fillTree_big {α : Type} (get : Nat → α) (w i : Nat) (h : 1 < w) :
     fillTree get w i = .node (get i) (fillTree get (w / 2) (i + 1)) (fillTree get (w / 2) (i + 1 + w / 2)) := by
-  rw [fillTree, if_neg (by omega)]
+  rw [fillTree, ite_eq_right (by omega)]
 
 theorem fillTree_three {α : Type} (get : Nat → α) (i : Nat) :
     fillTree get 3 i = .node (get i) (.leaf (get (i + 1))) (.leaf (get (i + 2))) := by

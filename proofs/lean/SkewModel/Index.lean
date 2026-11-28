@@ -31,9 +31,9 @@ theorem List.nthE_spec {α : Type} : ∀ (n : Int) (xs : List α),
       rw [e, ih]
       by_cases h2 : n > 1
       · have hx : (n - 1).toNat = (n - 1 - 1).toNat + 1 := by omega
-        simp only [h2, if_true, show (1 : Int) ≤ n - 1 by omega, show (1 : Int) ≤ n by omega, hx,
+        simp only [h2, ite_true, show (1 : Int) ≤ n - 1 by omega, show (1 : Int) ≤ n by omega, hx,
           List.getElem?_cons_succ]
-      · simp only [h2, if_false, show ¬ (1 : Int) ≤ n by omega]
+      · simp only [h2, ite_false, show ¬ (1 : Int) ≤ n by omega]
 
 theorem List.nthE_nil {α : Type} (n : Int) : List.nthE n ([] : List α) = .error .functionClause := by
   simp [List.nthE]
@@ -71,8 +71,8 @@ theorem nthTree_eq {α : Type} : ∀ (w i : Nat) (t : Tree α), t.Shaped w → n
     simp only [nthTree, toList, List.getElem?_cons_succ]
     rw [List.getElem?_append]
     split
-    · rename_i hi; rw [nthTree_eq _ _ _ hl, if_pos (by omega)]
-    · rename_i hi; rw [nthTree_eq _ _ _ hr, if_neg (by omega), hlen]
+    · rename_i hi; rw [nthTree_eq _ _ _ hl, ite_eq_left (by omega)]
+    · rename_i hi; rw [nthTree_eq _ _ _ hr, ite_eq_right (by omega), hlen]
 
 def updateTree {α : Type} : Nat → Nat → α → Tree α → Tree α
   | _, 0, x, .leaf _ => .leaf x
@@ -123,9 +123,9 @@ theorem nthTrees_eq {α : Type} : ∀ (i : Nat) (ts : List (Nat × Tree α)), (�
     simp only [nthTrees, List.flatMap_cons]
     rw [List.getElem?_append]
     split
-    · rename_i hi; rw [nthTree_eq _ _ _ ht, if_pos (by omega)]
+    · rename_i hi; rw [nthTree_eq _ _ _ ht, ite_eq_left (by omega)]
     · rename_i hi
-      rw [nthTrees_eq _ _ (fun p hp => hs p (by simp [hp])), if_neg (by omega), hlen]
+      rw [nthTrees_eq _ _ (fun p hp => hs p (by simp [hp])), ite_eq_right (by omega), hlen]
 
 def nth {α : Type} (n : Int) (s : SkewList α) : Except SkewError α :=
   if 1 ≤ n ∧ n ≤ s.len then
@@ -201,7 +201,7 @@ theorem update_correct {α : Type} {s : SkewList α} (h : s.Valid) (n : Int) (x 
   rw [← hn]
   unfold update nth
   by_cases hr : 1 ≤ n ∧ n ≤ s.len
-  · rw [if_pos hr, if_pos hr]
+  · rw [ite_eq_left hr, ite_eq_left hr]
     have hlen := length_correct h
     rw [nthTrees_eq _ _ h.1]
     have hi : (n - 1).toNat < (s.trees.flatMap (fun p => p.2.toList)).length := by
@@ -209,7 +209,7 @@ theorem update_correct {α : Type} {s : SkewList α} (h : s.Valid) (n : Int) (x 
     rw [List.getElem?_eq_getElem hi]
     obtain ⟨_, _, s3⟩ := updateTrees_spec (n - 1).toNat x s.trees h.1
     simp only [Except.map, toList, s3]
-  · rw [if_neg hr, if_neg hr]; rfl
+  · rw [ite_eq_right hr, ite_eq_right hr]; rfl
 
 end SkewList
 

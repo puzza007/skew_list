@@ -174,9 +174,9 @@ theorem dupW_spec {α : Type} (x : α) (w : Nat) (hp : Perfect w) :
   by_cases hw : w ≤ 1
   · have : w = 1 := by omega
     subst this
-    rw [dupW, if_pos (Nat.le_refl 1)]
+    rw [dupW, ite_eq_left (Nat.le_refl 1)]
     exact ⟨by simp [Shaped], rfl⟩
-  · rw [dupW, if_neg hw]
+  · rw [dupW, ite_eq_right hw]
     have hh := perfect_half hp (by omega)
     obtain ⟨hs, ht⟩ := dupW_spec x (w / 2) hh
     have hodd := perfect_odd hp
@@ -225,12 +225,12 @@ theorem greedy_inv (n w : Nat) (acc : List Nat) (hw : n = 0 ∨ (Perfect w ∧ n
   rw [greedy]
   by_cases hn : n = 0
   · subst hn; exact ⟨hacc, hok, by simp⟩
-  · rw [if_neg hn]
+  · rw [ite_eq_right hn]
     obtain ⟨hp, hlt⟩ := hw.resolve_left hn
     have h1 := perfect_pos hp
-    rw [if_neg (by omega)]
+    rw [ite_eq_right (by omega)]
     by_cases hle : w ≤ n
-    · rw [if_pos hle]
+    · rw [ite_eq_left hle]
       obtain ⟨i1, i2, i3⟩ := greedy_inv (n - w) w (w :: acc)
         (if h : n - w = 0 then Or.inl h else Or.inr ⟨hp, by omega⟩)
         (by intro a ha; simp only [List.mem_cons] at ha; rcases ha with rfl | ha
@@ -251,7 +251,7 @@ theorem greedy_inv (n w : Nat) (acc : List Nat) (hw : n = 0 ∨ (Perfect w ∧ n
             have ha := hhead a (by simp)
             exact ⟨by omega, hasc (by omega)⟩)
       exact ⟨i1, i2, by rw [i3]; simp; omega⟩
-    · rw [if_neg hle]
+    · rw [ite_eq_right hle]
       have hh := perfect_half hp (by omega)
       have hodd := perfect_odd hp
       exact greedy_inv n (w / 2) acc (Or.inr ⟨hh, by omega⟩) hacc hhead hasc hok

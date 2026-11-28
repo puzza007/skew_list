@@ -31,10 +31,10 @@ theorem top_size_encode (n w : Nat) :
   simp only [Lynx.Except.guard, Lynx.Except.tryWith, bind, Except.bind, Erlang.erlang.«*/2_integers»,
     Erlang.erlang.«+/2_integers», Erlang.erlang.«=</2_integers», hm]
   by_cases h : 2 * w + 1 ≤ n
-  · rw [if_pos (by omega), topSize, if_pos h]
+  · rw [ite_eq_left (by omega), topSize, ite_eq_left h]
     simp only [Lynx.Term.true]
     exact top_size_encode n (2 * w + 1)
-  · rw [if_neg (by omega), topSize, if_neg h]
+  · rw [ite_eq_right (by omega), topSize, ite_eq_right h]
     rfl
 termination_by n - w
 decreasing_by omega
@@ -61,27 +61,27 @@ theorem spine_sizes_encode (n w : Nat) (acc : List Nat) (hw : n = 0 ∨ (Perfect
       .ok (encodeIntList (greedy n w acc)) := by
   by_cases hn : n = 0
   · subst hn
-    rw [greedy, if_pos rfl]
+    rw [greedy, ite_eq_left rfl]
     exact spine_sizes_zero _ _
   · obtain ⟨hp, hlt⟩ := hw.resolve_left hn
     have h1 := perfect_pos hp
     rw [spine_sizes_pos n (by omega)]
     simp only [Lynx.Except.guard, Lynx.Except.tryWith, Erlang.erlang.«=</2_integers»]
     by_cases hle : w ≤ n
-    · rw [if_pos (by omega)]
+    · rw [ite_eq_left (by omega)]
       have hsub : (n : Int) - w = ((n - w : Nat) : Int) := by omega
       simp only [Lynx.Term.true, bind, Except.bind, Erlang.erlang.«-/2_integers», hsub]
       rw [show Lynx.Term.cons (Lynx.Term.integer ↑w) (encodeIntList acc) = encodeIntList (w :: acc) from rfl,
         spine_sizes_encode (n - w) w (w :: acc) (if h : n - w = 0 then Or.inl h else Or.inr ⟨hp, by omega⟩)]
-      conv => rhs; rw [greedy, if_neg hn, if_neg (by omega), if_pos hle]
-    · rw [if_neg (by omega)]
+      conv => rhs; rw [greedy, ite_eq_right hn, ite_eq_right (by omega), ite_eq_left hle]
+    · rw [ite_eq_right (by omega)]
       have hh := perfect_half hp (by omega)
       have hodd := perfect_odd hp
       have hd := Erlang.erlang.«div/2_nonneg» (w : Int) 2 (by omega) (by decide)
       rw [natCast_div2] at hd
       simp only [Lynx.Term.false, bind, Except.bind, hd]
       rw [spine_sizes_encode n (w / 2) acc (Or.inr ⟨hh, by omega⟩)]
-      conv => rhs; rw [greedy, if_neg hn, if_neg (by omega), if_neg hle]
+      conv => rhs; rw [greedy, ite_eq_right hn, ite_eq_right (by omega), ite_eq_right hle]
       rfl
 termination_by 2 * n + w
 decreasing_by all_goals omega

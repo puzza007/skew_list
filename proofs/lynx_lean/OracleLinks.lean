@@ -110,7 +110,7 @@ theorem ref_update_link (n x : Lynx.Term) (xs : List Lynx.Term) :
       rw [hn] at hs
       have hr : 1 ≤ k ∧ k ≤ xs.length := by
         by_cases h1 : 1 ≤ k
-        · simp only [h1, if_true] at hs
+        · simp only [h1, ite_true] at hs
           split at hs
           · rename_i y hy
             have := (List.getElem?_eq_some_iff.mp hy).1

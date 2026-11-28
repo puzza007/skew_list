@@ -857,7 +857,7 @@ cases len with
 | integer n =>
   have hn : 0 ≤ n := by simpa using hge
   simp only [«sublist_matches_lists_ensures/2», bind, Except.bind, SkewProofs.sublist2_refines m hm,
-    SkewProofs.elements_encode _ hm.1, SkewProofs.sublist2_link, SkewProofs.sub2, if_pos hn, Functor.map,
+    SkewProofs.elements_encode _ hm.1, SkewProofs.sublist2_link, SkewProofs.sub2, ite_eq_left hn, Functor.map,
     Except.map, SkewProofs.elements_encode _ (SkewModel.SkewList.fromList_valid _).1,
     SkewModel.SkewList.fromList_correct]
   exact Erlang.erlang.«=:=/2_self» _
@@ -902,7 +902,7 @@ cases len with
 | integer n =>
   have hn : 0 ≤ n := by simpa using hge
   simp only [«sublist_preserves_valid_ensures/2», bind, Except.bind, SkewProofs.sublist2_refines m hm,
-    SkewProofs.sub2, if_pos hn, Functor.map, Except.map]
+    SkewProofs.sub2, ite_eq_left hn, Functor.map, Except.map]
   exact SkewProofs.is_valid_encode _ (SkewModel.SkewList.fromList_valid _)
 | _ => simp [Erlang.erlang.«is_integer/1»] at hint
 """
@@ -933,7 +933,7 @@ cases hsub : SkewProofs.sub3 m.toList start len with
     | integer n =>
       have h1 : 1 ≤ s := by simpa using hs1
       have h2 : 0 ≤ n := by simpa using hl0
-      simp only [SkewProofs.sub3, SkewProofs.sub2, if_pos h1, if_pos h2] at hsub
+      simp only [SkewProofs.sub3, SkewProofs.sub2, ite_eq_left h1, ite_eq_left h2] at hsub
       split at hsub <;> cases hsub
     | _ => simp [Erlang.erlang.«is_integer/1»] at hli
   | _ => simp [Erlang.erlang.«is_integer/1»] at hsi
@@ -986,7 +986,7 @@ cases hsub : SkewProofs.sub3 m.toList start len with
     | integer n =>
       have h1 : 1 ≤ s := by simpa using hs1
       have h2 : 0 ≤ n := by simpa using hl0
-      simp only [SkewProofs.sub3, SkewProofs.sub2, if_pos h1, if_pos h2] at hsub
+      simp only [SkewProofs.sub3, SkewProofs.sub2, ite_eq_left h1, ite_eq_left h2] at hsub
       split at hsub <;> cases hsub
     | _ => simp [Erlang.erlang.«is_integer/1»] at hli
   | _ => simp [Erlang.erlang.«is_integer/1»] at hsi
@@ -1066,7 +1066,7 @@ cases n with
   have hk : 0 ≤ k := by simpa using hge
   have hs := SkewModel.SkewList.duplicate_spec k.toNat x
   simp only [«duplicate_matches_lists_ensures/2», bind, Except.bind, SkewProofs.duplicate_refines,
-    SkewProofs.duplicate_link, if_pos hk, SkewProofs.elements_encode _ hs.1.1, hs.2]
+    SkewProofs.duplicate_link, ite_eq_left hk, SkewProofs.elements_encode _ hs.1.1, hs.2]
   exact Erlang.erlang.«=:=/2_self» _
 | _ => simp [Erlang.erlang.«is_integer/1»] at hint
 """
@@ -1084,10 +1084,10 @@ cases n with
   by_cases hk : 0 ≤ k
   · have hs := SkewModel.SkewList.duplicate_spec k.toNat x
     simp only [«duplicate_raises_like_lists_ensures/2», bind, Except.bind, SkewProofs.duplicate_refines,
-      SkewProofs.duplicate_link, if_pos hk, Lynx.Except.tryWith, SkewProofs.elements_encode _ hs.1.1, hs.2]
+      SkewProofs.duplicate_link, ite_eq_left hk, Lynx.Except.tryWith, SkewProofs.elements_encode _ hs.1.1, hs.2]
     exact Erlang.erlang.«=:=/2_self» _
   · simp only [«duplicate_raises_like_lists_ensures/2», bind, Except.bind, SkewProofs.duplicate_refines,
-      SkewProofs.duplicate_link, if_neg hk, Lynx.Except.tryWith]
+      SkewProofs.duplicate_link, ite_eq_right hk, Lynx.Except.tryWith]
     exact Erlang.erlang.«=:=/2_self» _
 | _ =>
   simp only [«duplicate_raises_like_lists_ensures/2», bind, Except.bind, SkewProofs.duplicate_refines,
@@ -1108,7 +1108,7 @@ obtain ⟨hint, hge⟩ := requires
 cases n with
 | integer k =>
   have hk : 0 ≤ k := by simpa using hge
-  simp only [«duplicate_preserves_valid_ensures/2», bind, Except.bind, SkewProofs.duplicate_refines, if_pos hk]
+  simp only [«duplicate_preserves_valid_ensures/2», bind, Except.bind, SkewProofs.duplicate_refines, ite_eq_left hk]
   exact SkewProofs.is_valid_encode _ (SkewModel.SkewList.duplicate_spec k.toNat x).1
 | _ => simp [Erlang.erlang.«is_integer/1»] at hint
 """
@@ -1134,7 +1134,7 @@ rcases SkewProofs.zip_agrees m1 m2 hm1 hm2 with ⟨_, hz, hs, hl'⟩ | ⟨hs, _�
 · simp only [«zip_matches_lists_ensures/2», bind, Except.bind, hs, hl', SkewProofs.elements_encode _ hz.1,
     SkewProofs.elements_encode _ hm1.1, SkewProofs.elements_encode _ hm2.1]
   exact Erlang.erlang.«=:=/2_self» _
-· rw [SkewProofs.zip_refines m1 m2 hm1 hm2, if_pos hl] at hs; cases hs
+· rw [SkewProofs.zip_refines m1 m2 hm1 hm2, ite_eq_left hl] at hs; cases hs
 """
 ).
 
@@ -1178,7 +1178,7 @@ have hl : m1.len = m2.len := by
 rcases SkewProofs.zip_agrees m1 m2 hm1 hm2 with ⟨_, hz, hs, hl'⟩ | ⟨hs, _⟩
 · simp only [«zip_preserves_valid_ensures/2», bind, Except.bind, hs]
   exact SkewProofs.is_valid_encode _ hz
-· rw [SkewProofs.zip_refines m1 m2 hm1 hm2, if_pos hl] at hs; cases hs
+· rw [SkewProofs.zip_refines m1 m2 hm1 hm2, ite_eq_left hl] at hs; cases hs
 """
 ).
 
@@ -1445,7 +1445,7 @@ have hc := SkewModel.SkewList.nth_correct hv k
 have hlen := SkewModel.SkewList.length_correct hv
 have hi : (k - 1).toNat < m.toList.length := by omega
 obtain ⟨y, hy⟩ : ∃ y, SkewModel.List.nthE k m.toList = .ok y :=
-  ⟨_, by rw [SkewModel.List.nthE_spec, if_pos h1, List.getElem?_eq_getElem hi]⟩
+  ⟨_, by rw [SkewModel.List.nthE_spec, ite_eq_left h1, List.getElem?_eq_getElem hi]⟩
 simp only [«nth_matches_lists_ensures/2», SkewProofs.nth_refines _ _ hv, hc, hy, Except.mapError, bind,
   Except.bind, SkewProofs.elements_encode _ hv.1, SkewProofs.nth_link]
 exact Erlang.erlang.«=:=/2_self» _
