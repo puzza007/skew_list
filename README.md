@@ -7,11 +7,12 @@ order follows `lists`. Every exported function has laws comparing it with
 the equivalent plain-list operation, and those laws are proved in Lean 4
 with [Lynx](https://github.com/josevalim/lynx).
 
-> Status: 0.2.0, developed locally and not published. Tier 1 (`new/0`,
+> Status: developed locally and not published. 0.2.0 holds Tier 1 (`new/0`,
 > `cons/2`, `hd/1`, `tl/1`, `length/1`, `nth/2`, `update/3`, `nthtail/2`,
 > `to_list/1`, `from_list/1`) and Tier 2 (`foldl/3`, `foldr/3`, `map/2`,
-> `filter/2`, `append/2`, `reverse/1`) are complete, with 42 kernel-checked
-> laws.
+> `filter/2`, `append/2`, `reverse/1`). Unreleased Tier 3 adds `last/1`,
+> `member/2`, `all/2`, `any/2`, `sublist/2,3`, `split/2` and `duplicate/2`.
+> All 61 laws are kernel-checked.
 
 ## Why
 
@@ -42,6 +43,12 @@ with [Lynx](https://github.com/josevalim/lynx).
 | `filter(Pred, S) -> S` | O(n) | `lists:filter/2`; `{bad_filter, V}` for a non-boolean |
 | `append(S1, S2) -> S` | O(length(S1)) | `lists:append/2` |
 | `reverse(S) -> S` | O(n) | `lists:reverse/1` |
+| `last(S) -> X` | O(log n) | `lists:last/1` |
+| `member(X, S) -> boolean()` | O(n), stops at the first match | `lists:member/2` |
+| `all(Pred, S)`, `any(Pred, S)` | O(n), stop at the first decisive element | `lists:all/2`, `lists:any/2` |
+| `sublist(S, Len)`, `sublist(S, Start, Len)` | O(Len + log n) | `lists:sublist/2,3` |
+| `split(N, S) -> {S1, S2}` | O(N + log n) | `lists:split/2` |
+| `duplicate(N, X) -> S` | O(log n) time and memory (shared subtrees) | `lists:duplicate/2` |
 
 The functions that take a fun raise `function_clause` when it is not a fun of
 the right arity, even for an empty list, and pass through anything the fun
@@ -53,7 +60,7 @@ position: every length has exactly one shape.
 ## What is proven
 
 Every export has laws stating that it agrees with the plain-list operation
-on its elements (see [proofs/LAWS.md](proofs/LAWS.md)). All 42 laws are
+on its elements (see [proofs/LAWS.md](proofs/LAWS.md)). All 61 laws are
 kernel-checked by Lean through Lynx, on:
 
 | Component | Version |
@@ -62,7 +69,7 @@ kernel-checked by Lean through Lynx, on:
 | Elixir | 1.20.5 |
 | Lynx | `0126a980b13b80d962b20f07713b8c263e475017` |
 | Lean | `leanprover/lean4:v4.36.0` |
-| `skew_list.beam` MD5 (`beam_lib:md5/1`) | `3919c397a2b6e6603d4317629130094e` |
+| `skew_list.beam` MD5 (`beam_lib:md5/1`) | `753e6b2f5fbcf05242eb5f96cf956337` |
 
 `proofs/verify.exs` writes these values to
 `proofs/_build/verification_report.json` on every run. Building with the
@@ -70,8 +77,8 @@ same OTP and `compiler` gives the same `.beam`, which you can compare by MD5.
 
 ### Functions that take a fun
 
-`foldl/3`, `foldr/3`, `map/2` and `filter/2` call code the library does not
-control, so what is proved depends on the fun:
+`foldl/3`, `foldr/3`, `map/2`, `filter/2`, `all/2` and `any/2` call code
+the library does not control, so what is proved depends on the fun:
 
 | Guarantee | Condition on `F` | Claim | Checked against the compiled code |
 | :-- | :-- | :-- | :-- |
@@ -84,8 +91,9 @@ closures over captured values and calls to other deterministic funs all
 qualify. Funs that use the process dictionary, ETS, `self()`, time, `rand` or
 I/O do not: for them only the Order guarantee applies, and it is not
 kernel-checked against the compiled code. The call order is that of `lists`
-on OTP 29.1.3 (`map/2` and `filter/2` call first to last, `foldr/3` last
-to first); it is identical on OTP 27 and 28.
+on OTP 29.1.3 (`map/2`, `filter/2`, `all/2` and `any/2` call first to
+last, `foldr/3` last to first; `all/2` and `any/2` stop at the first decisive
+result); it is identical on OTP 27 and 28.
 
 The Erlang laws themselves range over eight pure sample funs in
 `skew_list_laws:samples/0`, which is what keeps them from being vacuous.
