@@ -64,6 +64,12 @@ laws and functions up by the same name and arity.
     foldl_matches_lists_ensures/3,
     foldl_raises_like_lists_requires/3,
     foldl_raises_like_lists_ensures/3,
+    foldr_matches_lists_requires/3,
+    foldr_matches_lists_ensures/3,
+    foldr_raises_like_lists_requires/3,
+    foldr_raises_like_lists_ensures/3,
+    foldr_returns/3,
+    foldr_finishes/3,
     obs_samples_reachable_ensures/0,
     foldl_returns/3,
     foldl_finishes/3,
@@ -471,6 +477,63 @@ cases hl : Erlang.lists.«foldl/3» D f acc (SkewProofs.encodeList m.toList) wit
 """
 ).
 
+-law(#{
+    name => {foldr_matches_lists, [f, acc, s]},
+    requires => foldr_matches_lists_requires,
+    ensures => foldr_matches_lists_ensures
+}).
+-proof(
+    ~"""
+obtain ⟨b, hb⟩ := requires
+refine ⟨b, fun depth hd => ?_⟩
+have r := hb depth hd
+simp only [Lynx.apply_eq] at r ⊢
+generalize Lynx.Dispatcher.ofTable Erlang.program.fun_table depth = D at r ⊢
+simp only [«foldr_matches_lists_requires/3», Lynx.Term.true] at r
+rw [Lynx.Except.andAlso_eq_true] at r
+obtain ⟨hv, hret⟩ := r
+obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ hv
+simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «foldr_returns/3»] at hret
+cases hl : Erlang.lists.«foldr/3» D f acc (SkewProofs.encodeList m.toList) with
+| ok v =>
+  simp only [«foldr_matches_lists_ensures/3», bind, Except.bind, SkewProofs.foldr_agrees D f acc m hm, hl,
+    SkewProofs.elements_encode _ hm.1]
+  exact Erlang.erlang.«=:=/2_self» _
+| error e =>
+  rw [hl] at hret
+  cases e <;> simp [Lynx.Except.tryWith, pure, Except.pure] at hret
+"""
+).
+
+-law(#{
+    name => {foldr_raises_like_lists, [f, acc, s]},
+    requires => foldr_raises_like_lists_requires,
+    ensures => foldr_raises_like_lists_ensures
+}).
+-proof(
+    ~"""
+obtain ⟨b, hb⟩ := requires
+refine ⟨b, fun depth hd => ?_⟩
+have r := hb depth hd
+simp only [Lynx.apply_eq] at r ⊢
+generalize Lynx.Dispatcher.ofTable Erlang.program.fun_table depth = D at r ⊢
+simp only [«foldr_raises_like_lists_requires/3», Lynx.Term.true] at r
+rw [Lynx.Except.andAlso_eq_true] at r
+obtain ⟨hv, hfin⟩ := r
+obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ hv
+simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «foldr_finishes/3»] at hfin
+simp only [«foldr_raises_like_lists_ensures/3», bind, Except.bind, SkewProofs.foldr_agrees D f acc m hm,
+  SkewProofs.elements_encode _ hm.1]
+cases hl : Erlang.lists.«foldr/3» D f acc (SkewProofs.encodeList m.toList) with
+| ok v => simp only [Lynx.Except.tryWith]; exact Erlang.erlang.«=:=/2_self» _
+| error e =>
+  rw [hl] at hfin
+  cases e with
+  | exhausted => simp [Lynx.Except.tryWith] at hfin
+  | _ => simp only [Lynx.Except.tryWith]; exact Erlang.erlang.«=:=/2_self» _
+"""
+).
+
 -law(#{name => {obs_samples_reachable, []}, ensures => obs_samples_reachable_ensures}).
 -proof(
     ~"""
@@ -852,6 +915,25 @@ foldl_raises_like_lists_ensures(F, Acc, S) ->
             C:R -> {C, R}
         end).
 
+foldr_matches_lists_requires(F, Acc, S) ->
+    is_valid(S) andalso foldr_returns(F, Acc, elements(S)).
+foldr_matches_lists_ensures(F, Acc, S) ->
+    skew_list:foldr(F, Acc, S) =:= lists:foldr(F, Acc, elements(S)).
+
+foldr_raises_like_lists_requires(F, Acc, S) ->
+    is_valid(S) andalso foldr_finishes(F, Acc, elements(S)).
+foldr_raises_like_lists_ensures(F, Acc, S) ->
+    (try skew_list:foldr(F, Acc, S) of
+        V -> {ok, V}
+    catch
+        C:R -> {C, R}
+    end) =:=
+        (try lists:foldr(F, Acc, elements(S)) of
+            V -> {ok, V}
+        catch
+            C:R -> {C, R}
+        end).
+
 obs_samples_reachable_ensures() -> erlang:length(samples()) =:= 8.
 
 equal_iff_elements_equal_requires(S1, S2) -> is_valid(S1) andalso is_valid(S2).
@@ -939,6 +1021,22 @@ foldl_returns(F, Acc, L) ->
 -doc "Oracle helper: whether `lists:foldl/3` returns or raises on this input.".
 foldl_finishes(F, Acc, L) ->
     try lists:foldl(F, Acc, L) of
+        _ -> true
+    catch
+        _:_ -> true
+    end.
+
+-doc "Oracle helper: whether `lists:foldr/3` returns on this input.".
+foldr_returns(F, Acc, L) ->
+    try lists:foldr(F, Acc, L) of
+        _ -> true
+    catch
+        _:_ -> false
+    end.
+
+-doc "Oracle helper: whether `lists:foldr/3` returns or raises on this input.".
+foldr_finishes(F, Acc, L) ->
+    try lists:foldr(F, Acc, L) of
         _ -> true
     catch
         _:_ -> true

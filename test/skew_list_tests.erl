@@ -50,7 +50,8 @@ non_skew_input_test_() ->
         ?_assertError(function_clause, skew_list:reverse([a])),
         ?_assertError(function_clause, skew_list:append([a], skew_list:new())),
         ?_assertError(function_clause, skew_list:append(skew_list:new(), [a])),
-        ?_assertError(function_clause, skew_list:foldl(fun(X, A) -> [X | A] end, [], [a]))
+        ?_assertError(function_clause, skew_list:foldl(fun(X, A) -> [X | A] end, [], [a])),
+        ?_assertError(function_clause, skew_list:foldr(fun(X, A) -> [X | A] end, [], [a]))
     ].
 
 %% CUJ 2: older versions stay valid.
@@ -141,4 +142,18 @@ foldl_test_() ->
         ?_assertThrow({sample, 1}, skew_list:foldl(fun skew_list_laws:sample_throw2/2, acc, S)),
         ?_assertError({sample, 1}, skew_list:foldl(fun skew_list_laws:sample_raise2/2, acc, S)),
         ?_assertExit({sample, 1}, skew_list:foldl(fun skew_list_laws:sample_exit2/2, acc, S))
+    ].
+
+foldr_test_() ->
+    S = skew_list:from_list(lists:seq(1, 20)),
+    Cons = fun(X, A) -> [X | A] end,
+    [
+        ?_assertEqual(lists:seq(1, 20), skew_list:foldr(Cons, [], S)),
+        ?_assertEqual(acc, skew_list:foldr(Cons, acc, skew_list:new())),
+        ?_assertError(function_clause, skew_list:foldr(not_a_fun, acc, skew_list:new())),
+        ?_assertError(function_clause, skew_list:foldr(fun(X) -> X end, acc, S)),
+        %% foldr calls F on the last element first.
+        ?_assertThrow({sample, 20}, skew_list:foldr(fun skew_list_laws:sample_throw2/2, acc, S)),
+        ?_assertError({sample, 20}, skew_list:foldr(fun skew_list_laws:sample_raise2/2, acc, S)),
+        ?_assertExit({sample, 20}, skew_list:foldr(fun skew_list_laws:sample_exit2/2, acc, S))
     ].

@@ -97,6 +97,13 @@ prop_foldl_raises_like_lists() ->
         {F, Acc, S}, {fun2(), elem(), skew()}, pinned_law(foldl_raises_like_lists, [F, Acc, S])
     ).
 
+prop_foldr_matches_lists() ->
+    ?FORALL({F, Acc, S}, {fun2(), elem(), skew()}, law(foldr_matches_lists, [F, Acc, S])).
+prop_foldr_raises_like_lists() ->
+    ?FORALL(
+        {F, Acc, S}, {fun2(), elem(), skew()}, pinned_law(foldr_raises_like_lists, [F, Acc, S])
+    ).
+
 %% Call recording, backing the Order guarantee: an effectful F logs every call
 %% in the process dictionary and may stop at element K by raising. The trace and
 %% the outcome must equal those of the live lists function.
@@ -130,6 +137,18 @@ prop_foldl_call_order() ->
             S = skew_list:from_list(L),
             traced(fun() -> skew_list:foldl(F, start, S) end) =:=
                 traced(fun() -> lists:foldl(F, start, L) end)
+        end
+    ).
+
+prop_foldr_call_order() ->
+    ?FORALL(
+        {L, Stop, Class},
+        {sized_seq(), range(0, 65), oneof([error, throw, exit])},
+        begin
+            F = recorder(Stop, Class),
+            S = skew_list:from_list(L),
+            traced(fun() -> skew_list:foldr(F, start, S) end) =:=
+                traced(fun() -> lists:foldr(F, start, L) end)
         end
     ).
 

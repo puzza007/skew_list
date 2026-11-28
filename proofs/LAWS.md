@@ -42,9 +42,11 @@ order". It lives in `src/skew_list_laws.erl` and is reviewed like
 | `reverse_preserves_valid` | valid `S`: `is_valid(reverse(S))` | `reverse_refines`, `fromList_valid` | T1 | 2026-11-28 | verified |
 | `append_matches_lists` | valid `S1`, `S2`: `elements(append(S1, S2)) =:= lists:append(elements(S1), elements(S2))` | `append_refines`, `append_spec`, `append_link` (trusts Lynx's model of `++`) | T2 | 2026-11-28 | verified |
 | `append_preserves_valid` | valid `S1`, `S2`: `is_valid(append(S1, S2))` | `append_refines`, `append_spec` | T2 | 2026-11-28 | verified |
-| `foldl_matches_lists` | valid `S`, any `F` in the fun table, `lists:foldl(F, Acc, elements(S))` returns¹: `foldl(F, Acc, S) =:= lists:foldl(F, Acc, elements(S))` | `foldl_agrees` (for every dispatcher), `foldl_refines`, `foldl_link`, `SkewList.foldlM_order` | T3 | | verified |
-| `foldl_raises_like_lists` | valid `S`, any `F` in the fun table, `lists:foldl` returns or raises¹: both return or raise alike | as above | T3 | | verified |
-| `obs_samples_reachable` | `length(samples()) =:= 8`; puts the sample funs in the fun table | — | T3 | | verified |
+| `foldl_matches_lists` | valid `S`, any `F` in the fun table, `lists:foldl(F, Acc, elements(S))` returns¹: `foldl(F, Acc, S) =:= lists:foldl(F, Acc, elements(S))` | `foldl_agrees` (for every dispatcher), `foldl_refines`, `foldl_link`, `SkewList.foldlM_order` | T3 | 2026-11-28 | verified |
+| `foldl_raises_like_lists` | valid `S`, any `F` in the fun table, `lists:foldl` returns or raises¹: both return or raise alike | as above | T3 | 2026-11-28 | verified |
+| `foldr_matches_lists` | valid `S`, any `F` in the fun table, `lists:foldr(F, Acc, elements(S))` returns¹: `foldr(F, Acc, S) =:= lists:foldr(F, Acc, elements(S))` | `foldr_agrees` (for every dispatcher), `foldr_refines`, `foldr_link`, `SkewList.foldrM_order` | T4 | 2026-11-28 | verified |
+| `foldr_raises_like_lists` | valid `S`, any `F` in the fun table, `lists:foldr` returns or raises¹: both return or raise alike | as above | T4 | 2026-11-28 | verified |
+| `obs_samples_reachable` | `length(samples()) =:= 8`; puts the sample funs in the fun table | — | T3 | 2026-11-28 | verified |
 
 `ref_update/3` (trusted) first evaluates `lists:nth(N, L)`, then replaces
 position `N` by direct recursion, so its only OTP dependency is `lists:nth/2`.

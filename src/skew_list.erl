@@ -25,7 +25,8 @@ order follows `lists`.
     from_list/1,
     reverse/1,
     append/2,
-    foldl/3
+    foldl/3,
+    foldr/3
 ]).
 -export_type([skew_list/0, skew_list/1]).
 
@@ -243,6 +244,34 @@ foldl_tree(F, Acc, W, {X, L, R}) ->
     Acc1 = F(X, Acc),
     Acc2 = foldl_tree(F, Acc1, Half, L),
     foldl_tree(F, Acc2, Half, R).
+
+-doc """
+Folds `F` over the elements of `S` from last to first, as `lists:foldr/3`
+does: `F(Xn, Acc)`, then `F(Xn-1, Acc1)`, and so on. O(n) calls to `F`.
+
+Raises `function_clause` when `F` is not a fun of arity 2, even for an empty
+list. An exception raised by `F` passes through unchanged.
+""".
+-spec foldr(fun((T, A) -> A), A, skew_list(T)) -> A.
+foldr(F, Acc, #skew_list{len = _Len, trees = Trees}) when is_function(F, 2) ->
+    foldr_spine(F, Acc, Trees);
+foldr(_F, _Acc, #skew_list{len = _Len, trees = _Trees}) ->
+    erlang:error(function_clause).
+
+foldr_spine(_F, Acc, []) ->
+    Acc;
+foldr_spine(F, Acc, [{W, T} | Rest]) ->
+    Acc1 = foldr_spine(F, Acc, Rest),
+    foldr_tree(F, Acc1, W, T).
+
+%% Right, then left, then root: reverse preorder.
+foldr_tree(F, Acc, 1, X) ->
+    F(X, Acc);
+foldr_tree(F, Acc, W, {X, L, R}) ->
+    Half = W div 2,
+    Acc1 = foldr_tree(F, Acc, Half, R),
+    Acc2 = foldr_tree(F, Acc1, Half, L),
+    F(X, Acc2).
 
 %% Builds from the end so every cons keeps the canonical shape.
 from_list_rev([], S) -> S;

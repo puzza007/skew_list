@@ -22,7 +22,8 @@ defmodule Verify do
     {:from_list, 1} => [:matches, :raises_like, :preserves_valid],
     {:reverse, 1} => [:matches, :preserves_valid],
     {:append, 2} => [:matches, :preserves_valid],
-    {:foldl, 3} => [:matches, :raises_like]
+    {:foldl, 3} => [:matches, :raises_like],
+    {:foldr, 3} => [:matches, :raises_like]
   }
 
   # Layer 1 files, in load order, then the Layer 2 prelude.

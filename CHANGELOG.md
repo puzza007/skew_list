@@ -14,6 +14,8 @@ exception value that changed on a pin bump.
 - `foldl/3`, with laws `foldl_matches_lists` and `foldl_raises_like_lists`,
   and the lemma `foldl_agrees`: for every deterministic fun, `foldl/3`
   returns or raises exactly what `lists:foldl/3` does.
+- `foldr/3`, with laws `foldr_matches_lists` and `foldr_raises_like_lists`,
+  and the lemma `foldr_agrees`, the same guarantee against `lists:foldr/3`.
 
 ## [0.1.0] - 2026-11-28 (local, not published)
 
