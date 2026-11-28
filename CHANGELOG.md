@@ -7,6 +7,15 @@ exception value that changed on a pin bump.
 
 ## [Unreleased]
 
+### Changed
+
+- Invalid arguments now fail by clause mismatch instead of an explicit
+  `erlang:error(function_clause)`. The exception is still
+  `error:function_clause`, but the stacktrace now shows the actual arguments.
+- Internal clean-ups with no change in results: clause guards instead of
+  boolean `case`, `#skew_list{}` patterns, and `reverse_onto/2` in place of
+  the local `lists_reverse/2`.
+
 ## [0.2.0] - 2026-11-28 (local, not published)
 
 Verified on OTP 27.3.4.20, Elixir 1.18.6, Lynx `0126a98`, Lean 4.36.0;
