@@ -217,6 +217,36 @@ prop_all_call_order() ->
 prop_any_call_order() ->
     call_order(recorder_bool(false), [decide, bad | ?RAISES], fun skew_list:any/2, fun lists:any/2).
 
+%% Records each call and returns a pair, except at Stop: a non-pair or a raise.
+recorder_pair(Stop, Class) ->
+    fun(X, A) ->
+        put(trace, [{X, A} | get(trace)]),
+        case {X =:= Stop, Class} of
+            {true, bad} -> 'maybe';
+            {true, _} -> erlang:raise(Class, {stop, X}, []);
+            {false, _} -> {{X}, [X | A]}
+        end
+    end.
+
+mapfold_run(Fun) ->
+    fun(F, S) ->
+        {T, A} = Fun(F, [], S),
+        {skew_list:to_list(T), A}
+    end.
+
+prop_mapfoldl_call_order() ->
+    call_order(fun recorder_pair/2, [bad | ?RAISES], mapfold_run(fun skew_list:mapfoldl/3), fun(
+        F, L
+    ) ->
+        lists:mapfoldl(F, [], L)
+    end).
+prop_mapfoldr_call_order() ->
+    call_order(fun recorder_pair/2, [bad | ?RAISES], mapfold_run(fun skew_list:mapfoldr/3), fun(
+        F, L
+    ) ->
+        lists:mapfoldr(F, [], L)
+    end).
+
 prop_filter_call_order() ->
     call_order(
         fun recorder_pred/2,
@@ -315,6 +345,31 @@ prop_unzip_matches_lists() -> ?FORALL(S, pairs_skew(), law(unzip_matches_lists, 
 prop_unzip_raises_like_lists() ->
     ?FORALL(S, pairs_skew(), pinned_law(unzip_raises_like_lists, [S])).
 prop_unzip_preserves_valid() -> ?FORALL(S, pairs_skew(), law(unzip_preserves_valid, [S])).
+
+%% Funs for mapfoldl/3 and mapfoldr/3: mostly returning pairs.
+fun2_pair() ->
+    oneof([
+        fun2(),
+        ?LET(K, elem(), fun(X, A) -> {{K, X}, [X | A]} end),
+        fun skew_list_laws:sample_pair2/2
+    ]).
+
+prop_mapfoldl_matches_lists() ->
+    ?FORALL({F, A, S}, {fun2_pair(), elem(), skew()}, law(mapfoldl_matches_lists, [F, A, S])).
+prop_mapfoldl_raises_like_lists() ->
+    ?FORALL(
+        {F, A, S}, {fun2_pair(), elem(), skew()}, pinned_law(mapfoldl_raises_like_lists, [F, A, S])
+    ).
+prop_mapfoldl_preserves_valid() ->
+    ?FORALL({F, A, S}, {fun2_pair(), elem(), skew()}, law(mapfoldl_preserves_valid, [F, A, S])).
+prop_mapfoldr_matches_lists() ->
+    ?FORALL({F, A, S}, {fun2_pair(), elem(), skew()}, law(mapfoldr_matches_lists, [F, A, S])).
+prop_mapfoldr_raises_like_lists() ->
+    ?FORALL(
+        {F, A, S}, {fun2_pair(), elem(), skew()}, pinned_law(mapfoldr_raises_like_lists, [F, A, S])
+    ).
+prop_mapfoldr_preserves_valid() ->
+    ?FORALL({F, A, S}, {fun2_pair(), elem(), skew()}, law(mapfoldr_preserves_valid, [F, A, S])).
 
 prop_append_matches_lists() ->
     ?FORALL({S1, S2}, {skew(), skew()}, law(append_matches_lists, [S1, S2])).

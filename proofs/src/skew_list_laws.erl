@@ -141,6 +141,22 @@ laws and functions up by the same name and arity.
     unzip_preserves_valid_requires/1,
     unzip_preserves_valid_ensures/1,
     all_pairs/1,
+    mapfoldl_matches_lists_requires/3,
+    mapfoldl_matches_lists_ensures/3,
+    mapfoldl_raises_like_lists_requires/3,
+    mapfoldl_raises_like_lists_ensures/3,
+    mapfoldl_preserves_valid_requires/3,
+    mapfoldl_preserves_valid_ensures/3,
+    mapfoldl_returns/3,
+    mapfoldl_finishes/3,
+    mapfoldr_matches_lists_requires/3,
+    mapfoldr_matches_lists_ensures/3,
+    mapfoldr_raises_like_lists_requires/3,
+    mapfoldr_raises_like_lists_ensures/3,
+    mapfoldr_preserves_valid_requires/3,
+    mapfoldr_preserves_valid_ensures/3,
+    mapfoldr_returns/3,
+    mapfoldr_finishes/3,
     obs_samples_reachable_ensures/0,
     foldl_returns/3,
     foldl_finishes/3,
@@ -153,6 +169,7 @@ laws and functions up by the same name and arity.
     sample_raise2/2,
     sample_throw2/2,
     sample_exit2/2,
+    sample_pair2/2,
     append_matches_lists_requires/2,
     append_matches_lists_ensures/2,
     append_preserves_valid_requires/2,
@@ -1224,6 +1241,122 @@ rcases SkewProofs.unzip_agrees m hm with ⟨as, bs, ps, va, vb, hps, ea, eb, hs,
 """
 ).
 
+-law(#{
+    name => {mapfoldl_matches_lists, [f, acc, s]},
+    requires => mapfoldl_matches_lists_requires,
+    ensures => mapfoldl_matches_lists_ensures
+}).
+-proof(
+    ~"""
+apply_law_intro «mapfoldl_matches_lists_requires/3»
+simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «mapfoldl_returns/3»] at hret
+rcases SkewProofs.mapfoldl_agrees D f acc m hm with ⟨m', a', hv', hs, hl⟩ | ⟨e, hs, hl⟩
+· simp only [«mapfoldl_matches_lists_ensures/3», bind, Except.bind, hs, hl, SkewProofs.elements_encode _ hv'.1,
+    SkewProofs.elements_encode _ hm.1]
+  exact Erlang.erlang.«=:=/2_self» _
+· rw [hl] at hret
+  cases e <;> simp [Lynx.Except.tryWith, pure, Except.pure] at hret
+"""
+).
+
+-law(#{
+    name => {mapfoldl_raises_like_lists, [f, acc, s]},
+    requires => mapfoldl_raises_like_lists_requires,
+    ensures => mapfoldl_raises_like_lists_ensures
+}).
+-proof(
+    ~"""
+apply_law_intro «mapfoldl_raises_like_lists_requires/3»
+simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «mapfoldl_finishes/3»] at hret
+rcases SkewProofs.mapfoldl_agrees D f acc m hm with ⟨m', a', hv', hs, hl⟩ | ⟨e, hs, hl⟩
+· simp only [«mapfoldl_raises_like_lists_ensures/3», bind, Except.bind, hs, hl, SkewProofs.elements_encode _ hv'.1,
+    SkewProofs.elements_encode _ hm.1, Lynx.Except.tryWith]
+  exact Erlang.erlang.«=:=/2_self» _
+· rw [hl] at hret
+  cases e with
+  | exhausted => simp [Lynx.Except.tryWith] at hret
+  | _ =>
+    simp only [«mapfoldl_raises_like_lists_ensures/3», bind, Except.bind, hs, hl, SkewProofs.elements_encode _ hm.1,
+      Lynx.Except.tryWith]
+    exact Erlang.erlang.«=:=/2_self» _
+"""
+).
+
+-law(#{
+    name => {mapfoldl_preserves_valid, [f, acc, s]},
+    requires => mapfoldl_preserves_valid_requires,
+    ensures => mapfoldl_preserves_valid_ensures
+}).
+-proof(
+    ~"""
+apply_law_intro «mapfoldl_preserves_valid_requires/3»
+simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «mapfoldl_returns/3»] at hret
+rcases SkewProofs.mapfoldl_agrees D f acc m hm with ⟨m', a', hv', hs, hl⟩ | ⟨e, hs, hl⟩
+· simp only [«mapfoldl_preserves_valid_ensures/3», bind, Except.bind, hs]
+  exact SkewProofs.is_valid_encode _ hv'
+· rw [hl] at hret
+  cases e <;> simp [Lynx.Except.tryWith, pure, Except.pure] at hret
+"""
+).
+
+-law(#{
+    name => {mapfoldr_matches_lists, [f, acc, s]},
+    requires => mapfoldr_matches_lists_requires,
+    ensures => mapfoldr_matches_lists_ensures
+}).
+-proof(
+    ~"""
+apply_law_intro «mapfoldr_matches_lists_requires/3»
+simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «mapfoldr_returns/3»] at hret
+rcases SkewProofs.mapfoldr_agrees D f acc m hm with ⟨m', a', hv', hs, hl⟩ | ⟨e, hs, hl⟩
+· simp only [«mapfoldr_matches_lists_ensures/3», bind, Except.bind, hs, hl, SkewProofs.elements_encode _ hv'.1,
+    SkewProofs.elements_encode _ hm.1]
+  exact Erlang.erlang.«=:=/2_self» _
+· rw [hl] at hret
+  cases e <;> simp [Lynx.Except.tryWith, pure, Except.pure] at hret
+"""
+).
+
+-law(#{
+    name => {mapfoldr_raises_like_lists, [f, acc, s]},
+    requires => mapfoldr_raises_like_lists_requires,
+    ensures => mapfoldr_raises_like_lists_ensures
+}).
+-proof(
+    ~"""
+apply_law_intro «mapfoldr_raises_like_lists_requires/3»
+simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «mapfoldr_finishes/3»] at hret
+rcases SkewProofs.mapfoldr_agrees D f acc m hm with ⟨m', a', hv', hs, hl⟩ | ⟨e, hs, hl⟩
+· simp only [«mapfoldr_raises_like_lists_ensures/3», bind, Except.bind, hs, hl, SkewProofs.elements_encode _ hv'.1,
+    SkewProofs.elements_encode _ hm.1, Lynx.Except.tryWith]
+  exact Erlang.erlang.«=:=/2_self» _
+· rw [hl] at hret
+  cases e with
+  | exhausted => simp [Lynx.Except.tryWith] at hret
+  | _ =>
+    simp only [«mapfoldr_raises_like_lists_ensures/3», bind, Except.bind, hs, hl, SkewProofs.elements_encode _ hm.1,
+      Lynx.Except.tryWith]
+    exact Erlang.erlang.«=:=/2_self» _
+"""
+).
+
+-law(#{
+    name => {mapfoldr_preserves_valid, [f, acc, s]},
+    requires => mapfoldr_preserves_valid_requires,
+    ensures => mapfoldr_preserves_valid_ensures
+}).
+-proof(
+    ~"""
+apply_law_intro «mapfoldr_preserves_valid_requires/3»
+simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «mapfoldr_returns/3»] at hret
+rcases SkewProofs.mapfoldr_agrees D f acc m hm with ⟨m', a', hv', hs, hl⟩ | ⟨e, hs, hl⟩
+· simp only [«mapfoldr_preserves_valid_ensures/3», bind, Except.bind, hs]
+  exact SkewProofs.is_valid_encode _ hv'
+· rw [hl] at hret
+  cases e <;> simp [Lynx.Except.tryWith, pure, Except.pure] at hret
+"""
+).
+
 -law(#{name => {obs_samples_reachable, []}, ensures => obs_samples_reachable_ensures}).
 -proof(
     ~"""
@@ -1847,7 +1980,59 @@ unzip_preserves_valid_ensures(S) ->
     {A, B} = skew_list:unzip(S),
     is_valid(A) andalso is_valid(B).
 
-obs_samples_reachable_ensures() -> erlang:length(samples()) =:= 8.
+mapfoldl_matches_lists_requires(F, Acc, S) ->
+    is_valid(S) andalso mapfoldl_returns(F, Acc, elements(S)).
+mapfoldl_matches_lists_ensures(F, Acc, S) ->
+    {T, A} = skew_list:mapfoldl(F, Acc, S),
+    {elements(T), A} =:= lists:mapfoldl(F, Acc, elements(S)).
+
+mapfoldl_raises_like_lists_requires(F, Acc, S) ->
+    is_valid(S) andalso mapfoldl_finishes(F, Acc, elements(S)).
+mapfoldl_raises_like_lists_ensures(F, Acc, S) ->
+    (try skew_list:mapfoldl(F, Acc, S) of
+        {T, A} -> {ok, {elements(T), A}}
+    catch
+        C:R -> {C, R}
+    end) =:=
+        (try lists:mapfoldl(F, Acc, elements(S)) of
+            V -> {ok, V}
+        catch
+            C:R -> {C, R}
+        end).
+
+mapfoldl_preserves_valid_requires(F, Acc, S) ->
+    is_valid(S) andalso mapfoldl_returns(F, Acc, elements(S)).
+mapfoldl_preserves_valid_ensures(F, Acc, S) ->
+    {T, _A} = skew_list:mapfoldl(F, Acc, S),
+    is_valid(T).
+
+mapfoldr_matches_lists_requires(F, Acc, S) ->
+    is_valid(S) andalso mapfoldr_returns(F, Acc, elements(S)).
+mapfoldr_matches_lists_ensures(F, Acc, S) ->
+    {T, A} = skew_list:mapfoldr(F, Acc, S),
+    {elements(T), A} =:= lists:mapfoldr(F, Acc, elements(S)).
+
+mapfoldr_raises_like_lists_requires(F, Acc, S) ->
+    is_valid(S) andalso mapfoldr_finishes(F, Acc, elements(S)).
+mapfoldr_raises_like_lists_ensures(F, Acc, S) ->
+    (try skew_list:mapfoldr(F, Acc, S) of
+        {T, A} -> {ok, {elements(T), A}}
+    catch
+        C:R -> {C, R}
+    end) =:=
+        (try lists:mapfoldr(F, Acc, elements(S)) of
+            V -> {ok, V}
+        catch
+            C:R -> {C, R}
+        end).
+
+mapfoldr_preserves_valid_requires(F, Acc, S) ->
+    is_valid(S) andalso mapfoldr_returns(F, Acc, elements(S)).
+mapfoldr_preserves_valid_ensures(F, Acc, S) ->
+    {T, _A} = skew_list:mapfoldr(F, Acc, S),
+    is_valid(T).
+
+obs_samples_reachable_ensures() -> erlang:length(samples()) =:= 9.
 
 equal_iff_elements_equal_requires(S1, S2) -> is_valid(S1) andalso is_valid(S2).
 equal_iff_elements_equal_ensures(S1, S2) -> (S1 =:= S2) =:= (elements(S1) =:= elements(S2)).
@@ -2019,6 +2204,38 @@ any_finishes(F, L) ->
         _:_ -> true
     end.
 
+-doc "Oracle helper: whether `lists:mapfoldl/3` returns on this input.".
+mapfoldl_returns(F, Acc, L) ->
+    try lists:mapfoldl(F, Acc, L) of
+        _ -> true
+    catch
+        _:_ -> false
+    end.
+
+-doc "Oracle helper: whether `lists:mapfoldl/3` returns or raises on this input.".
+mapfoldl_finishes(F, Acc, L) ->
+    try lists:mapfoldl(F, Acc, L) of
+        _ -> true
+    catch
+        _:_ -> true
+    end.
+
+-doc "Oracle helper: whether `lists:mapfoldr/3` returns on this input.".
+mapfoldr_returns(F, Acc, L) ->
+    try lists:mapfoldr(F, Acc, L) of
+        _ -> true
+    catch
+        _:_ -> false
+    end.
+
+-doc "Oracle helper: whether `lists:mapfoldr/3` returns or raises on this input.".
+mapfoldr_finishes(F, Acc, L) ->
+    try lists:mapfoldr(F, Acc, L) of
+        _ -> true
+    catch
+        _:_ -> true
+    end.
+
 -doc """
 The sample funs. Reaching this from a law puts them in Lynx's fun table, so
 the higher-order laws range over real funs. All are pure.
@@ -2032,7 +2249,8 @@ samples() ->
         fun sample_add/2,
         fun sample_raise2/2,
         fun sample_throw2/2,
-        fun sample_exit2/2
+        fun sample_exit2/2,
+        fun sample_pair2/2
     ].
 
 sample_id(X) -> X.
@@ -2043,6 +2261,7 @@ sample_add(X, Acc) -> {X, Acc}.
 sample_raise2(X, _Acc) -> erlang:error({sample, X}).
 sample_throw2(X, _Acc) -> throw({sample, X}).
 sample_exit2(X, _Acc) -> exit({sample, X}).
+sample_pair2(X, Acc) -> {X, [X | Acc]}.
 
 %% Trusted helpers. A maintainer reviews these before laws use them.
 

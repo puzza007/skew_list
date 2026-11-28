@@ -303,3 +303,20 @@ unzip_test_() ->
             %% A 3-tuple leaf whose first element is a pair is still not a pair.
             ?_assertError(function_clause, skew_list:unzip(skew_list:from_list([{{1, 2}, a, b}])))
         ].
+
+mapfold_test_() ->
+    L = lists:seq(1, 20),
+    S = skew_list:from_list(L),
+    F = fun(X, A) -> {X * 2, A + X} end,
+    Run = fun(M) ->
+        {T, A} = skew_list:M(F, 0, S),
+        {skew_list:to_list(T), A}
+    end,
+    [
+        ?_assertEqual(lists:mapfoldl(F, 0, L), Run(mapfoldl)),
+        ?_assertEqual(lists:mapfoldr(F, 0, L), Run(mapfoldr)),
+        ?_assertError(function_clause, skew_list:mapfoldl(not_a_fun, 0, skew_list:new())),
+        ?_assertError(function_clause, skew_list:mapfoldr(fun(X) -> X end, 0, S)),
+        ?_assertError({badmatch, 'maybe'}, skew_list:mapfoldl(fun(_, _) -> 'maybe' end, 0, S)),
+        ?_assertError({badmatch, 'maybe'}, skew_list:mapfoldr(fun(_, _) -> 'maybe' end, 0, S))
+    ].

@@ -6,6 +6,9 @@ in Lean. Design: `docs/designs/skew_list.md`; spike results:
 
 ## Commands
 
+- Everything: `scripts/check` (about 15 s; `--deep` adds 10,000 cases per
+  property without cover; `CI=true` disables the proof cache).
+
 Toolchain: `mise install` (versions in `.tool-versions`). Run every Erlang and
 Elixir command as `scripts/pinned <cmd>` (`mise exec` alone loses to other
 OTPs already on `PATH`, and rebar3 runs on the first `escript` it finds): a

@@ -37,7 +37,9 @@ defmodule Verify do
     {:split, 2} => [:matches, :raises_like, :preserves_valid],
     {:duplicate, 2} => [:matches, :raises_like, :preserves_valid],
     {:zip, 2} => [:matches, :raises_like, :preserves_valid],
-    {:unzip, 1} => [:matches, :raises_like, :preserves_valid]
+    {:unzip, 1} => [:matches, :raises_like, :preserves_valid],
+    {:mapfoldl, 3} => [:matches, :raises_like, :preserves_valid],
+    {:mapfoldr, 3} => [:matches, :raises_like, :preserves_valid]
   }
 
   # Layer 1 files, in load order, then the Layer 2 prelude.

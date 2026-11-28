@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# The full check suite on the pinned toolchain: Erlang tests with coverage,
+# lint, formatting and the proofs. The proofs run alongside the Erlang checks
+# (different _build profiles). Pass --deep for 10,000 cases per property, run
+# without cover instrumentation, which slows properties several times.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+P=scripts/pinned
+mkdir -p _build
+log=_build/check-proofs.log
+
+$P rebar3 compile >/dev/null || exit 1
+
+(cd proofs && CI="${CI:-}" ../$P mix run verify.exs >"../$log" 2>&1 && ../$P mix format --check-formatted >>"../$log" 2>&1) &
+proofs=$!
+
+status=0
+$P rebar3 do eunit --cover, proper --cover, cover --min_coverage=95, xref, dialyzer, fmt --check || status=1
+if [ "${1:-}" = "--deep" ]; then
+  $P rebar3 proper -n 10000 || status=1
+fi
+
+if wait $proofs; then
+  tail -1 "$log"
+else
+  echo "proofs failed; see $log"
+  status=1
+fi
+exit $status

@@ -38,7 +38,9 @@ order follows `lists`.
     split/2,
     duplicate/2,
     zip/2,
-    unzip/1
+    unzip/1,
+    mapfoldl/3,
+    mapfoldr/3
 ]).
 -export_type([skew_list/0, skew_list/1]).
 
@@ -541,6 +543,65 @@ unzip_tree(W, {X, L, R}) ->
 
 %% Raises function_clause for an element that is not a 2-tuple.
 unzip_pair({X, Y}) -> {X, Y}.
+
+-doc """
+Maps and folds in one pass from the first element to the last, as
+`lists:mapfoldl/3` does: `F(X, Acc)` returns `{Y, Acc1}`. The tree shapes are
+kept. O(n) calls to `F`.
+
+Raises `function_clause` when `F` is not a fun of arity 2, even for an empty
+list, and `{badmatch, V}` when `F` returns a `V` that is not a 2-tuple.
+""".
+-spec mapfoldl(fun((T, A) -> {U, A}), A, skew_list(T)) -> {skew_list(U), A}.
+mapfoldl(F, Acc, #skew_list{len = N, trees = Trees}) when is_function(F, 2) ->
+    {Trees1, Acc1} = mapfoldl_spine(F, Acc, Trees),
+    {#skew_list{len = N, trees = Trees1}, Acc1}.
+
+mapfoldl_spine(_F, Acc, []) ->
+    {[], Acc};
+mapfoldl_spine(F, Acc, [{W, T} | Rest]) ->
+    {T1, Acc1} = mapfoldl_tree(F, Acc, W, T),
+    {Rest1, Acc2} = mapfoldl_spine(F, Acc1, Rest),
+    {[{W, T1} | Rest1], Acc2}.
+
+%% Root, then left, then right.
+mapfoldl_tree(F, Acc, 1, X) ->
+    {Y, Acc1} = F(X, Acc),
+    {Y, Acc1};
+mapfoldl_tree(F, Acc, W, {X, L, R}) ->
+    {Y, Acc1} = F(X, Acc),
+    {L1, Acc2} = mapfoldl_tree(F, Acc1, W div 2, L),
+    {R1, Acc3} = mapfoldl_tree(F, Acc2, W div 2, R),
+    {{Y, L1, R1}, Acc3}.
+
+-doc """
+Maps and folds in one pass from the last element to the first, as
+`lists:mapfoldr/3` does. The tree shapes are kept. O(n) calls to `F`.
+
+Raises `function_clause` when `F` is not a fun of arity 2, even for an empty
+list, and `{badmatch, V}` when `F` returns a `V` that is not a 2-tuple.
+""".
+-spec mapfoldr(fun((T, A) -> {U, A}), A, skew_list(T)) -> {skew_list(U), A}.
+mapfoldr(F, Acc, #skew_list{len = N, trees = Trees}) when is_function(F, 2) ->
+    {Trees1, Acc1} = mapfoldr_spine(F, Acc, Trees),
+    {#skew_list{len = N, trees = Trees1}, Acc1}.
+
+mapfoldr_spine(_F, Acc, []) ->
+    {[], Acc};
+mapfoldr_spine(F, Acc, [{W, T} | Rest]) ->
+    {Rest1, Acc1} = mapfoldr_spine(F, Acc, Rest),
+    {T1, Acc2} = mapfoldr_tree(F, Acc1, W, T),
+    {[{W, T1} | Rest1], Acc2}.
+
+%% Right, then left, then root.
+mapfoldr_tree(F, Acc, 1, X) ->
+    {Y, Acc1} = F(X, Acc),
+    {Y, Acc1};
+mapfoldr_tree(F, Acc, W, {X, L, R}) ->
+    {R1, Acc1} = mapfoldr_tree(F, Acc, W div 2, R),
+    {L1, Acc2} = mapfoldr_tree(F, Acc1, W div 2, L),
+    {Y, Acc3} = F(X, Acc2),
+    {{Y, L1, R1}, Acc3}.
 
 %% Conses each element of the list onto S in turn, so the last element ends
 %% up first. Works on the bare spine and builds the record once.

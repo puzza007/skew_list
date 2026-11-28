@@ -390,4 +390,275 @@ theorem all_pairs_sound : ∀ (xs : List Lynx.Term),
       · simp at h
       · cases h
 
+/-! ### mapfoldl and mapfoldr -/
+
+/-- One call `{Y, Acc1} = F(X, Acc)`: `{badmatch, V}` when `F` returns a
+non-pair `V`. -/
+def pf (d : Lynx.Dispatcher) (f x a : Lynx.Term) : Except Lynx.Exception (Lynx.Term × Lynx.Term) := do
+  let v ← Lynx.Dispatcher.pure d f #[x, a]
+  match untuple2 v with
+  | some p => .ok p
+  | none => .error (.error (.tuple #[.atom "badmatch", v]))
+
+/-- The pair a successful accumulating step returns. -/
+abbrev pairOf {γ : Type} (enc : γ → Lynx.Term) (p : γ × Lynx.Term) : Lynx.Term := .tuple #[enc p.1, p.2]
+
+theorem mapfoldl_tree_encode (d : Lynx.Dispatcher) (f : Lynx.Term) :
+    ∀ (w : Nat) (t : Tree Lynx.Term) (acc : Lynx.Term), t.Shaped w →
+      Erlang.skew_list.«mapfoldl_tree/4» d f acc (.integer w) (encodeTree t) =
+        pairOf encodeTree <$> t.mapAccLM (pf d f) acc
+  | w, .leaf x, acc, h => by
+    rw [Tree.shaped_leaf] at h; subst h
+    rw [Erlang.skew_list.«mapfoldl_tree/4».eq_def]
+    simp only [encodeTree, Tree.mapAccLM, pf]
+    simp only [show ((1 : Nat) : Int) = 1 from rfl]
+    cases Lynx.Dispatcher.pure d f #[x, acc] with
+    | error e => rfl
+    | ok v =>
+      cases hu : untuple2 v with
+      | some p => obtain ⟨y, a⟩ := p; rw [untuple2_some hu]; rfl
+      | none =>
+        simp only [bind, Except.bind, hu]
+        split
+        · simp [untuple2] at hu
+        · rfl
+  | w, .node x l r, acc, h => by
+    have h' := h
+    rw [Tree.shaped_node] at h'
+    obtain ⟨h3, _, hl, hr⟩ := h'
+    have hd := Erlang.erlang.«div/2_nonneg» (w : Int) 2 (by omega) (by decide)
+    rw [natCast_div2] at hd
+    rw [Erlang.skew_list.«mapfoldl_tree/4».eq_def]
+    simp only [encodeTree]
+    split
+    · next heq => injection heq with h1; omega
+    · rename_i htup _
+      cases htup
+      simp only [Tree.mapAccLM, pf, bind, Except.bind]
+      cases Lynx.Dispatcher.pure d f #[x, acc] with
+      | error e => rfl
+      | ok v =>
+        cases hu : untuple2 v with
+        | none =>
+          simp only [hu]
+          split
+          · simp [untuple2] at hu
+          · rfl
+        | some p =>
+          obtain ⟨y, a⟩ := p
+          rw [untuple2_some hu]
+          simp only [untuple2, hd, mapfoldl_tree_encode d f (w / 2) l a hl]
+          cases l.mapAccLM (pf d f) a with
+          | error e => rfl
+          | ok q =>
+            simp only [Functor.map, Except.map, mapfoldl_tree_encode d f (w / 2) r q.2 hr]
+            cases r.mapAccLM (pf d f) q.2 with
+            | error e => rfl
+            | ok u => rfl
+    · rename_i _ hall; exact (hall _ _ _ rfl).elim
+
+theorem mapfoldl_spine_encode (d : Lynx.Dispatcher) (f : Lynx.Term) :
+    ∀ (ts : List (Nat × Tree Lynx.Term)) (acc : Lynx.Term), (∀ p ∈ ts, p.2.Shaped p.1) →
+      Erlang.skew_list.«mapfoldl_spine/3» d f acc (encodeSpine ts) =
+        pairOf encodeSpine <$> SkewList.spineAccLM (pf d f) acc ts
+  | [], acc, _ => rfl
+  | (w, t) :: rest, acc, hs => by
+    rw [Erlang.skew_list.«mapfoldl_spine/3».eq_def]
+    simp only [encodeSpine, SkewList.spineAccLM, bind, Except.bind,
+      mapfoldl_tree_encode d f w t acc (hs (w, t) (by simp))]
+    cases t.mapAccLM (pf d f) acc with
+    | error e => rfl
+    | ok q =>
+      simp only [Functor.map, Except.map, mapfoldl_spine_encode d f rest q.2 (fun p hp => hs p (by simp [hp]))]
+      cases SkewList.spineAccLM (pf d f) q.2 rest with
+      | error e => rfl
+      | ok u => rfl
+
+theorem mapfoldl_refines (d : Lynx.Dispatcher) (f acc : Lynx.Term) (m : SkewList Lynx.Term) (hv : m.Valid) :
+    Erlang.skew_list.«mapfoldl/3» d f acc (encode m) =
+      if isFun f 2 then pairOf encode <$> m.mapAccLM (pf d f) acc else .error fcError := by
+  simp only [Erlang.skew_list.«mapfoldl/3», encode, is_function_2, Lynx.Except.guard, Lynx.Except.tryWith]
+  by_cases hf : isFun f 2
+  · simp only [hf, if_true, Lynx.Term.true, bind, Except.bind, mapfoldl_spine_encode d f m.trees acc hv.1,
+      SkewList.mapAccLM]
+    cases SkewList.spineAccLM (pf d f) acc m.trees <;> rfl
+  · simp [hf, Lynx.Term.false]
+
+theorem mapfoldl_1_link (d : Lynx.Dispatcher) (f : Lynx.Term) :
+    ∀ (xs : List Lynx.Term) (acc : Lynx.Term),
+      Erlang.lists.«mapfoldl_1/3» d f acc (encodeList xs) = pairOf encodeList <$> List.mapAccLM (pf d f) acc xs
+  | [], acc => by rw [Erlang.lists.«mapfoldl_1/3».eq_def]; rfl
+  | x :: xs, acc => by
+    rw [Erlang.lists.«mapfoldl_1/3».eq_def]
+    simp only [encodeList, encodeListOnto, List.mapAccLM, pf, bind, Except.bind]
+    cases Lynx.Dispatcher.pure d f #[x, acc] with
+    | error e => rfl
+    | ok v =>
+      cases hu : untuple2 v with
+      | none =>
+        simp only [hu]
+        split
+        · simp [untuple2] at hu
+        · rfl
+      | some p =>
+        obtain ⟨y, a⟩ := p
+        rw [untuple2_some hu]
+        have ih := mapfoldl_1_link d f xs a
+        simp only [encodeList] at ih
+        simp only [untuple2, ih]
+        cases List.mapAccLM (pf d f) a xs with
+        | error e => rfl
+        | ok q => rfl
+
+theorem mapfoldl_link (d : Lynx.Dispatcher) (f acc : Lynx.Term) (xs : List Lynx.Term) :
+    Erlang.lists.«mapfoldl/3» d f acc (encodeList xs) =
+      if isFun f 2 then pairOf encodeList <$> List.mapAccLM (pf d f) acc xs else .error fcError := by
+  simp only [Erlang.lists.«mapfoldl/3», is_function_2, Lynx.Except.guard, Lynx.Except.tryWith]
+  by_cases hf : isFun f 2
+  · simp [hf, Lynx.Term.true, mapfoldl_1_link d f xs acc]
+  · simp [hf, Lynx.Term.false]
+
+/-- Both return the same elements and accumulator (the skew result valid), or
+both raise the same exception. -/
+theorem mapfoldl_agrees (d : Lynx.Dispatcher) (f acc : Lynx.Term) (m : SkewList Lynx.Term) (hv : m.Valid) :
+    (∃ m' a', m'.Valid ∧ Erlang.skew_list.«mapfoldl/3» d f acc (encode m) = .ok (.tuple #[encode m', a']) ∧
+        Erlang.lists.«mapfoldl/3» d f acc (encodeList m.toList) = .ok (.tuple #[encodeList m'.toList, a'])) ∨
+      (∃ e, Erlang.skew_list.«mapfoldl/3» d f acc (encode m) = .error e ∧
+        Erlang.lists.«mapfoldl/3» d f acc (encodeList m.toList) = .error e) := by
+  rw [mapfoldl_refines d f acc m hv, mapfoldl_link]
+  by_cases hf : isFun f 2
+  · simp only [hf, if_true]
+    rw [← SkewList.mapAccLM_order]
+    cases hm : m.mapAccLM (pf d f) acc with
+    | ok q => exact Or.inl ⟨q.1, q.2, SkewList.mapAccLM_valid _ hv hm, rfl, rfl⟩
+    | error e => exact Or.inr ⟨e, rfl, rfl⟩
+  · simp only [hf]
+    exact Or.inr ⟨_, rfl, rfl⟩
+
+theorem mapfoldr_tree_encode (d : Lynx.Dispatcher) (f : Lynx.Term) :
+    ∀ (w : Nat) (t : Tree Lynx.Term) (acc : Lynx.Term), t.Shaped w →
+      Erlang.skew_list.«mapfoldr_tree/4» d f acc (.integer w) (encodeTree t) =
+        pairOf encodeTree <$> t.mapAccRM (pf d f) acc
+  | w, .leaf x, acc, h => by
+    rw [Tree.shaped_leaf] at h; subst h
+    rw [Erlang.skew_list.«mapfoldr_tree/4».eq_def]
+    simp only [encodeTree, Tree.mapAccRM, pf]
+    simp only [show ((1 : Nat) : Int) = 1 from rfl]
+    cases Lynx.Dispatcher.pure d f #[x, acc] with
+    | error e => rfl
+    | ok v =>
+      cases hu : untuple2 v with
+      | some p => obtain ⟨y, a⟩ := p; rw [untuple2_some hu]; rfl
+      | none =>
+        simp only [bind, Except.bind, hu]
+        split
+        · simp [untuple2] at hu
+        · rfl
+  | w, .node x l r, acc, h => by
+    have h' := h
+    rw [Tree.shaped_node] at h'
+    obtain ⟨h3, _, hl, hr⟩ := h'
+    have hd := Erlang.erlang.«div/2_nonneg» (w : Int) 2 (by omega) (by decide)
+    rw [natCast_div2] at hd
+    rw [Erlang.skew_list.«mapfoldr_tree/4».eq_def]
+    simp only [encodeTree]
+    split
+    · next heq => injection heq with h1; omega
+    · rename_i htup _
+      cases htup
+      simp only [Tree.mapAccRM, pf, bind, Except.bind, hd, mapfoldr_tree_encode d f (w / 2) r acc hr]
+      cases r.mapAccRM (pf d f) acc with
+      | error e => rfl
+      | ok u =>
+        simp only [Functor.map, Except.map, mapfoldr_tree_encode d f (w / 2) l u.2 hl]
+        cases l.mapAccRM (pf d f) u.2 with
+        | error e => rfl
+        | ok q =>
+          simp only []
+          cases Lynx.Dispatcher.pure d f #[x, q.2] with
+          | error e => rfl
+          | ok v =>
+            cases hu : untuple2 v with
+            | none =>
+              simp only [hu]
+              split
+              · simp [untuple2] at hu
+              · rfl
+            | some p => obtain ⟨y, a⟩ := p; rw [untuple2_some hu]; rfl
+    · rename_i _ hall; exact (hall _ _ _ rfl).elim
+
+theorem mapfoldr_spine_encode (d : Lynx.Dispatcher) (f : Lynx.Term) :
+    ∀ (ts : List (Nat × Tree Lynx.Term)) (acc : Lynx.Term), (∀ p ∈ ts, p.2.Shaped p.1) →
+      Erlang.skew_list.«mapfoldr_spine/3» d f acc (encodeSpine ts) =
+        pairOf encodeSpine <$> SkewList.spineAccRM (pf d f) acc ts
+  | [], acc, _ => rfl
+  | (w, t) :: rest, acc, hs => by
+    rw [Erlang.skew_list.«mapfoldr_spine/3».eq_def]
+    simp only [encodeSpine, SkewList.spineAccRM, bind, Except.bind,
+      mapfoldr_spine_encode d f rest acc (fun p hp => hs p (by simp [hp]))]
+    cases SkewList.spineAccRM (pf d f) acc rest with
+    | error e => rfl
+    | ok u =>
+      simp only [Functor.map, Except.map, mapfoldr_tree_encode d f w t u.2 (hs (w, t) (by simp))]
+      cases t.mapAccRM (pf d f) u.2 with
+      | error e => rfl
+      | ok q => rfl
+
+theorem mapfoldr_refines (d : Lynx.Dispatcher) (f acc : Lynx.Term) (m : SkewList Lynx.Term) (hv : m.Valid) :
+    Erlang.skew_list.«mapfoldr/3» d f acc (encode m) =
+      if isFun f 2 then pairOf encode <$> m.mapAccRM (pf d f) acc else .error fcError := by
+  simp only [Erlang.skew_list.«mapfoldr/3», encode, is_function_2, Lynx.Except.guard, Lynx.Except.tryWith]
+  by_cases hf : isFun f 2
+  · simp only [hf, if_true, Lynx.Term.true, bind, Except.bind, mapfoldr_spine_encode d f m.trees acc hv.1,
+      SkewList.mapAccRM]
+    cases SkewList.spineAccRM (pf d f) acc m.trees <;> rfl
+  · simp [hf, Lynx.Term.false]
+
+theorem mapfoldr_1_link (d : Lynx.Dispatcher) (f : Lynx.Term) :
+    ∀ (xs : List Lynx.Term) (acc : Lynx.Term),
+      Erlang.lists.«mapfoldr_1/3» d f acc (encodeList xs) = pairOf encodeList <$> List.mapAccRM (pf d f) acc xs
+  | [], acc => by rw [Erlang.lists.«mapfoldr_1/3».eq_def]; rfl
+  | x :: xs, acc => by
+    have ih := mapfoldr_1_link d f xs acc
+    simp only [encodeList] at ih
+    rw [Erlang.lists.«mapfoldr_1/3».eq_def]
+    simp only [encodeList, encodeListOnto, List.mapAccRM, pf, bind, Except.bind, ih]
+    cases List.mapAccRM (pf d f) acc xs with
+    | error e => rfl
+    | ok q =>
+      simp only [Functor.map, Except.map]
+      cases Lynx.Dispatcher.pure d f #[x, q.2] with
+      | error e => rfl
+      | ok v =>
+        cases hu : untuple2 v with
+        | none =>
+          simp only [hu]
+          split
+          · simp [untuple2] at hu
+          · rfl
+        | some p => obtain ⟨y, a⟩ := p; rw [untuple2_some hu]; rfl
+
+theorem mapfoldr_link (d : Lynx.Dispatcher) (f acc : Lynx.Term) (xs : List Lynx.Term) :
+    Erlang.lists.«mapfoldr/3» d f acc (encodeList xs) =
+      if isFun f 2 then pairOf encodeList <$> List.mapAccRM (pf d f) acc xs else .error fcError := by
+  simp only [Erlang.lists.«mapfoldr/3», is_function_2, Lynx.Except.guard, Lynx.Except.tryWith]
+  by_cases hf : isFun f 2
+  · simp [hf, Lynx.Term.true, mapfoldr_1_link d f xs acc]
+  · simp [hf, Lynx.Term.false]
+
+theorem mapfoldr_agrees (d : Lynx.Dispatcher) (f acc : Lynx.Term) (m : SkewList Lynx.Term) (hv : m.Valid) :
+    (∃ m' a', m'.Valid ∧ Erlang.skew_list.«mapfoldr/3» d f acc (encode m) = .ok (.tuple #[encode m', a']) ∧
+        Erlang.lists.«mapfoldr/3» d f acc (encodeList m.toList) = .ok (.tuple #[encodeList m'.toList, a'])) ∨
+      (∃ e, Erlang.skew_list.«mapfoldr/3» d f acc (encode m) = .error e ∧
+        Erlang.lists.«mapfoldr/3» d f acc (encodeList m.toList) = .error e) := by
+  rw [mapfoldr_refines d f acc m hv, mapfoldr_link]
+  by_cases hf : isFun f 2
+  · simp only [hf, if_true]
+    rw [← SkewList.mapAccRM_order]
+    cases hm : m.mapAccRM (pf d f) acc with
+    | ok q => exact Or.inl ⟨q.1, q.2, SkewList.mapAccRM_valid _ hv hm, rfl, rfl⟩
+    | error e => exact Or.inr ⟨e, rfl, rfl⟩
+  · simp only [hf]
+    exact Or.inr ⟨_, rfl, rfl⟩
+
 end SkewProofs

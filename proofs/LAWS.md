@@ -77,7 +77,13 @@ order". It lives in `src/skew_list_laws.erl` and is reviewed like
 | `unzip_matches_lists` | valid `S` of 2-tuples: `{elements(A), elements(B)} =:= lists:unzip(elements(S))` | `unzip_agrees`, `unzip_spine_encode`, `unzip3_link`, `unzipS_spec` | V2 | 2026-11-28 | verified |
 | `unzip_raises_like_lists` | valid `S`: both return the same parts or raise alike | as above | V2 | 2026-11-28 | verified |
 | `unzip_preserves_valid` | as `unzip_matches_lists`: both parts valid | `unzip_agrees` | V2 | 2026-11-28 | verified |
-| `obs_samples_reachable` | `length(samples()) =:= 8`; puts the sample funs in the fun table | — | T3 | 2026-11-28 | verified |
+| `mapfoldl_matches_lists` | valid `S`, any `F` in the fun table, `lists:mapfoldl(F, Acc, elements(S))` returns¹: `{elements(T), A} =:= lists:mapfoldl(F, Acc, elements(S))` | `mapfoldl_agrees` (for every dispatcher), `mapfoldl_refines`, `mapfoldl_link`, `SkewList.mapAccLM_order` | V3 | 2026-11-28 | verified |
+| `mapfoldl_raises_like_lists` | valid `S`, any `F` in the fun table, `lists:mapfoldl` returns or raises¹: both return or raise alike | as above | V3 | 2026-11-28 | verified |
+| `mapfoldl_preserves_valid` | as `mapfoldl_matches_lists`: `is_valid(T)` | `mapfoldl_agrees`, `SkewList.mapAccLM_valid` | V3 | 2026-11-28 | verified |
+| `mapfoldr_matches_lists` | valid `S`, any `F` in the fun table, `lists:mapfoldr(F, Acc, elements(S))` returns¹: `{elements(T), A} =:= lists:mapfoldr(F, Acc, elements(S))` | `mapfoldr_agrees` (for every dispatcher), `mapfoldr_refines`, `mapfoldr_link`, `SkewList.mapAccRM_order` | V3 | 2026-11-28 | verified |
+| `mapfoldr_raises_like_lists` | valid `S`, any `F` in the fun table, `lists:mapfoldr` returns or raises¹: both return or raise alike | as above | V3 | 2026-11-28 | verified |
+| `mapfoldr_preserves_valid` | as `mapfoldr_matches_lists`: `is_valid(T)` | `mapfoldr_agrees`, `SkewList.mapAccRM_valid` | V3 | 2026-11-28 | verified |
+| `obs_samples_reachable` | `length(samples()) =:= 9`; puts the sample funs in the fun table | — | T3 | 2026-11-28 | verified |
 
 `ref_update/3` (trusted) first evaluates `lists:nth(N, L)`, then replaces
 position `N` by direct recursion, so its only OTP dependency is `lists:nth/2`.
@@ -89,6 +95,6 @@ accepts is the encoding of a valid model value.
 ¹ The `requires` runs the `lists` oracle on the law's own data
 (`<fn>_returns` / `<fn>_finishes`). A law claims nothing for an input on which
 the oracle runs out of Lynx depth, because that cannot be caught. The laws
-range over the program's fun table, which holds only the eight pure sample
+range over the program's fun table, which holds only the nine pure sample
 funs; the guarantee for callers' deterministic funs is `*_agrees`, a lemma
 stated for every `Lynx.Dispatcher`.

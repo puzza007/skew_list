@@ -14,6 +14,10 @@ exception value that changed on a pin bump.
 - `unzip/1`, keeping both tree shapes, with laws `unzip_matches_lists`,
   `unzip_raises_like_lists` and `unzip_preserves_valid`. A non-pair element
   raises `function_clause`, as `lists:unzip/1` does.
+- `mapfoldl/3` and `mapfoldr/3`, keeping the tree shapes, with six laws and
+  the lemmas `mapfoldl_agrees` and `mapfoldr_agrees` for every deterministic
+  fun. A non-pair result raises `{badmatch, V}`, as `lists` does. A ninth
+  sample fun, `sample_pair2/2`, returns a pair so the laws cover success.
 
 ### Changed
 
