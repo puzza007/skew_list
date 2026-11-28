@@ -26,7 +26,8 @@ order follows `lists`.
     reverse/1,
     append/2,
     foldl/3,
-    foldr/3
+    foldr/3,
+    map/2
 ]).
 -export_type([skew_list/0, skew_list/1]).
 
@@ -272,6 +273,37 @@ foldr_tree(F, Acc, W, {X, L, R}) ->
     Acc1 = foldr_tree(F, Acc, Half, R),
     Acc2 = foldr_tree(F, Acc1, Half, L),
     F(X, Acc2).
+
+-doc """
+Returns a skew list holding `F(X)` for each element `X` of `S`, as
+`lists:map/2` does, calling `F` from the first element to the last. The tree
+shapes are kept, so the result is canonical. O(n) calls to `F`.
+
+Raises `function_clause` when `F` is not a fun of arity 1, even for an empty
+list. An exception raised by `F` passes through unchanged.
+""".
+-spec map(fun((T) -> U), skew_list(T)) -> skew_list(U).
+map(F, #skew_list{len = Len, trees = Trees}) when is_function(F, 1) ->
+    #skew_list{len = Len, trees = map_spine(F, Trees)};
+map(_F, #skew_list{len = _Len, trees = _Trees}) ->
+    erlang:error(function_clause).
+
+map_spine(_F, []) ->
+    [];
+map_spine(F, [{W, T} | Rest]) ->
+    T1 = map_tree(F, W, T),
+    Rest1 = map_spine(F, Rest),
+    [{W, T1} | Rest1].
+
+%% Root, then left, then right, each call bound before the next.
+map_tree(F, 1, X) ->
+    F(X);
+map_tree(F, W, {X, L, R}) ->
+    Half = W div 2,
+    Y = F(X),
+    L1 = map_tree(F, Half, L),
+    R1 = map_tree(F, Half, R),
+    {Y, L1, R1}.
 
 %% Builds from the end so every cons keeps the canonical shape.
 from_list_rev([], S) -> S;

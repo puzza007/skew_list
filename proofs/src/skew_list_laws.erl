@@ -70,6 +70,14 @@ laws and functions up by the same name and arity.
     foldr_raises_like_lists_ensures/3,
     foldr_returns/3,
     foldr_finishes/3,
+    map_matches_lists_requires/2,
+    map_matches_lists_ensures/2,
+    map_raises_like_lists_requires/2,
+    map_raises_like_lists_ensures/2,
+    map_preserves_valid_requires/2,
+    map_preserves_valid_ensures/2,
+    map_returns/2,
+    map_finishes/2,
     obs_samples_reachable_ensures/0,
     foldl_returns/3,
     foldl_finishes/3,
@@ -534,6 +542,88 @@ cases hl : Erlang.lists.«foldr/3» D f acc (SkewProofs.encodeList m.toList) wit
 """
 ).
 
+-law(#{
+    name => {map_matches_lists, [f, s]},
+    requires => map_matches_lists_requires,
+    ensures => map_matches_lists_ensures
+}).
+-proof(
+    ~"""
+obtain ⟨b, hb⟩ := requires
+refine ⟨b, fun depth hd => ?_⟩
+have r := hb depth hd
+simp only [Lynx.apply_eq] at r ⊢
+generalize Lynx.Dispatcher.ofTable Erlang.program.fun_table depth = D at r ⊢
+simp only [«map_matches_lists_requires/2», Lynx.Term.true] at r
+rw [Lynx.Except.andAlso_eq_true] at r
+obtain ⟨hv, hret⟩ := r
+obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ hv
+simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «map_returns/2»] at hret
+rcases SkewProofs.map_agrees D f m hm with ⟨m', hv', hs, hl⟩ | ⟨e, hs, hl⟩
+· simp only [«map_matches_lists_ensures/2», bind, Except.bind, hs, hl, SkewProofs.elements_encode _ hv'.1,
+    SkewProofs.elements_encode _ hm.1]
+  exact Erlang.erlang.«=:=/2_self» _
+· rw [hl] at hret
+  cases e <;> simp [Lynx.Except.tryWith, pure, Except.pure] at hret
+"""
+).
+
+-law(#{
+    name => {map_raises_like_lists, [f, s]},
+    requires => map_raises_like_lists_requires,
+    ensures => map_raises_like_lists_ensures
+}).
+-proof(
+    ~"""
+obtain ⟨b, hb⟩ := requires
+refine ⟨b, fun depth hd => ?_⟩
+have r := hb depth hd
+simp only [Lynx.apply_eq] at r ⊢
+generalize Lynx.Dispatcher.ofTable Erlang.program.fun_table depth = D at r ⊢
+simp only [«map_raises_like_lists_requires/2», Lynx.Term.true] at r
+rw [Lynx.Except.andAlso_eq_true] at r
+obtain ⟨hv, hret⟩ := r
+obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ hv
+simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «map_finishes/2»] at hret
+rcases SkewProofs.map_agrees D f m hm with ⟨m', hv', hs, hl⟩ | ⟨e, hs, hl⟩
+· simp only [«map_raises_like_lists_ensures/2», bind, Except.bind, hs, hl, SkewProofs.elements_encode _ hv'.1,
+    SkewProofs.elements_encode _ hm.1, Lynx.Except.tryWith]
+  exact Erlang.erlang.«=:=/2_self» _
+· rw [hl] at hret
+  cases e with
+  | exhausted => simp [Lynx.Except.tryWith] at hret
+  | _ =>
+    simp only [«map_raises_like_lists_ensures/2», bind, Except.bind, hs, hl, SkewProofs.elements_encode _ hm.1,
+      Lynx.Except.tryWith]
+    exact Erlang.erlang.«=:=/2_self» _
+"""
+).
+
+-law(#{
+    name => {map_preserves_valid, [f, s]},
+    requires => map_preserves_valid_requires,
+    ensures => map_preserves_valid_ensures
+}).
+-proof(
+    ~"""
+obtain ⟨b, hb⟩ := requires
+refine ⟨b, fun depth hd => ?_⟩
+have r := hb depth hd
+simp only [Lynx.apply_eq] at r ⊢
+generalize Lynx.Dispatcher.ofTable Erlang.program.fun_table depth = D at r ⊢
+simp only [«map_preserves_valid_requires/2», Lynx.Term.true] at r
+rw [Lynx.Except.andAlso_eq_true] at r
+obtain ⟨hv, hret⟩ := r
+obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ hv
+simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «map_returns/2»] at hret
+rcases SkewProofs.map_agrees D f m hm with ⟨m', hv', hs, hl⟩ | ⟨e, hs, hl⟩
+· simp only [«map_preserves_valid_ensures/2», bind, Except.bind, hs]
+  exact SkewProofs.is_valid_encode _ hv'
+· rw [hl] at hret
+  cases e <;> simp [Lynx.Except.tryWith, pure, Except.pure] at hret
+"""
+).
+
 -law(#{name => {obs_samples_reachable, []}, ensures => obs_samples_reachable_ensures}).
 -proof(
     ~"""
@@ -934,6 +1024,26 @@ foldr_raises_like_lists_ensures(F, Acc, S) ->
             C:R -> {C, R}
         end).
 
+map_matches_lists_requires(F, S) -> is_valid(S) andalso map_returns(F, elements(S)).
+map_matches_lists_ensures(F, S) ->
+    elements(skew_list:map(F, S)) =:= lists:map(F, elements(S)).
+
+map_raises_like_lists_requires(F, S) -> is_valid(S) andalso map_finishes(F, elements(S)).
+map_raises_like_lists_ensures(F, S) ->
+    (try skew_list:map(F, S) of
+        V -> {ok, elements(V)}
+    catch
+        C:R -> {C, R}
+    end) =:=
+        (try lists:map(F, elements(S)) of
+            V -> {ok, V}
+        catch
+            C:R -> {C, R}
+        end).
+
+map_preserves_valid_requires(F, S) -> is_valid(S) andalso map_returns(F, elements(S)).
+map_preserves_valid_ensures(F, S) -> is_valid(skew_list:map(F, S)).
+
 obs_samples_reachable_ensures() -> erlang:length(samples()) =:= 8.
 
 equal_iff_elements_equal_requires(S1, S2) -> is_valid(S1) andalso is_valid(S2).
@@ -1037,6 +1147,22 @@ foldr_returns(F, Acc, L) ->
 -doc "Oracle helper: whether `lists:foldr/3` returns or raises on this input.".
 foldr_finishes(F, Acc, L) ->
     try lists:foldr(F, Acc, L) of
+        _ -> true
+    catch
+        _:_ -> true
+    end.
+
+-doc "Oracle helper: whether `lists:map/2` returns on this input.".
+map_returns(F, L) ->
+    try lists:map(F, L) of
+        _ -> true
+    catch
+        _:_ -> false
+    end.
+
+-doc "Oracle helper: whether `lists:map/2` returns or raises on this input.".
+map_finishes(F, L) ->
+    try lists:map(F, L) of
         _ -> true
     catch
         _:_ -> true

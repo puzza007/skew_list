@@ -16,6 +16,9 @@ exception value that changed on a pin bump.
   returns or raises exactly what `lists:foldl/3` does.
 - `foldr/3`, with laws `foldr_matches_lists` and `foldr_raises_like_lists`,
   and the lemma `foldr_agrees`, the same guarantee against `lists:foldr/3`.
+- `map/2`, with laws `map_matches_lists`, `map_raises_like_lists` and
+  `map_preserves_valid`, and the lemma `map_agrees` for every deterministic
+  fun. `map` keeps the tree shapes.
 
 ## [0.1.0] - 2026-11-28 (local, not published)
 

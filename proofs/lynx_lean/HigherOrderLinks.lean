@@ -193,4 +193,130 @@ theorem foldr_agrees (d : Lynx.Dispatcher) (f acc : Lynx.Term) (m : SkewList Lyn
     Erlang.skew_list.«foldr/3» d f acc (encode m) = Erlang.lists.«foldr/3» d f acc (encodeList m.toList) := by
   rw [foldr_refines d f acc m hv, foldr_link, SkewList.foldrM_order]
 
+/-! ### map -/
+
+/-- How the translated code calls `F` with one element. -/
+abbrev call1 (d : Lynx.Dispatcher) (f : Lynx.Term) (x : Lynx.Term) : Except Lynx.Exception Lynx.Term :=
+  Lynx.Dispatcher.pure d f #[x]
+
+theorem map_tree_encode (d : Lynx.Dispatcher) (f : Lynx.Term) :
+    ∀ (t : Tree Lynx.Term) (w : Nat), t.Shaped w →
+      Erlang.skew_list.«map_tree/3» d f (.integer w) (encodeTree t) = encodeTree <$> t.mapM (call1 d f)
+  | .leaf x, w, h => by
+    rw [Tree.shaped_leaf] at h; subst h
+    rw [Erlang.skew_list.«map_tree/3».eq_def]
+    simp [encodeTree, Tree.mapM, call1]
+    cases Lynx.Dispatcher.pure d f #[x] <;> rfl
+  | .node x l r, w, h => by
+    have h' := h
+    rw [Tree.shaped_node] at h'
+    obtain ⟨h3, _, hl, hr⟩ := h'
+    have hw : (w : Int) ≠ 1 := by omega
+    rw [Erlang.skew_list.«map_tree/3».eq_def]
+    simp only [encodeTree]
+    split
+    · rename_i heq; injection heq with h1; omega
+    · rename_i vx vl vr htup _
+      cases htup
+      rw [Erlang.erlang.«div/2_nonneg» _ _ (by omega) (by decide), natCast_div2]
+      simp only [bind, Except.bind, Tree.mapM, call1]
+      cases Lynx.Dispatcher.pure d f #[x] with
+      | error e => rfl
+      | ok y =>
+        simp only []
+        rw [map_tree_encode d f l (w / 2) hl]
+        cases hlm : l.mapM (call1 d f) with
+        | error e => rfl
+        | ok l' =>
+          simp only [Functor.map, Except.map]
+          rw [map_tree_encode d f r (w / 2) hr]
+          cases hrm : r.mapM (call1 d f) with
+          | error e => rfl
+          | ok r' => rfl
+    · rename_i _ hall; exact (hall _ _ _ rfl).elim
+
+theorem map_spine_encode (d : Lynx.Dispatcher) (f : Lynx.Term) :
+    ∀ (ts : List (Nat × Tree Lynx.Term)), (∀ p ∈ ts, p.2.Shaped p.1) →
+      Erlang.skew_list.«map_spine/2» d f (encodeSpine ts) =
+        encodeSpine <$> ts.mapM (SkewList.mapEntry (call1 d f))
+  | [], _ => rfl
+  | (w, t) :: rest, hs => by
+    rw [Erlang.skew_list.«map_spine/2».eq_def]
+    simp only [encodeSpine, List.mapM_cons, SkewList.mapEntry, bind, Except.bind,
+      map_tree_encode d f t w (hs (w, t) (by simp))]
+    cases t.mapM (call1 d f) with
+    | error e => rfl
+    | ok t' =>
+      simp only [Functor.map, Except.map, pure, Except.pure]
+      rw [map_spine_encode d f rest (fun p hp => hs p (by simp [hp]))]
+      cases rest.mapM (SkewList.mapEntry (call1 d f)) with
+      | error e => rfl
+      | ok rest' => rfl
+
+theorem map_refines (d : Lynx.Dispatcher) (f : Lynx.Term) (m : SkewList Lynx.Term) (hv : m.Valid) :
+    Erlang.skew_list.«map/2» d f (encode m) =
+      if isFun f 1 then encode <$> m.mapM (call1 d f)
+      else .error (.error (.atom "function_clause")) := by
+  have h1 : Erlang.erlang.«is_function/2» f (.integer 1) =
+      .ok (if isFun f 1 then Lynx.Term.true else Lynx.Term.false) := is_function_link f 1
+  simp only [Erlang.skew_list.«map/2», encode, h1, Lynx.Except.guard, Lynx.Except.tryWith]
+  by_cases hf : isFun f 1
+  · simp only [hf, if_true, Lynx.Term.true, map_spine_encode d f m.trees hv.1, SkewList.mapM, bind,
+      Except.bind]
+    cases m.trees.mapM (SkewList.mapEntry (call1 d f)) <;> rfl
+  · simp [hf, Lynx.Term.false]
+
+theorem map_1_link (d : Lynx.Dispatcher) (f : Lynx.Term) :
+    ∀ (xs : List Lynx.Term),
+      Erlang.lists.«map_1/2» d f (encodeList xs) = encodeList <$> xs.mapM (call1 d f)
+  | [] => rfl
+  | x :: xs => by
+    rw [Erlang.lists.«map_1/2».eq_def]
+    have := map_1_link d f xs
+    simp only [encodeList] at this
+    simp only [encodeList, encodeListOnto, List.mapM_cons, bind, Except.bind, this, call1]
+    cases Lynx.Dispatcher.pure d f #[x] with
+    | error e => rfl
+    | ok y =>
+      cases xs.mapM (call1 d f) <;> rfl
+
+theorem map_link (d : Lynx.Dispatcher) (f : Lynx.Term) (xs : List Lynx.Term) :
+    Erlang.lists.«map/2» d f (encodeList xs) =
+      if isFun f 1 then encodeList <$> xs.mapM (call1 d f)
+      else .error (.error (.atom "function_clause")) := by
+  have h1 : Erlang.erlang.«is_function/2» f (.integer 1) =
+      .ok (if isFun f 1 then Lynx.Term.true else Lynx.Term.false) := is_function_link f 1
+  simp only [Erlang.lists.«map/2», h1, Lynx.Except.guard, Lynx.Except.tryWith]
+  by_cases hf : isFun f 1
+  · simp only [hf, if_true, Lynx.Term.true]
+    cases xs with
+    | nil => rfl
+    | cons x xs =>
+      have := map_1_link d f xs
+      simp only [encodeList] at this
+      simp only [encodeList, encodeListOnto, List.mapM_cons, bind, Except.bind, this, call1]
+      cases Lynx.Dispatcher.pure d f #[x] with
+      | error e => rfl
+      | ok y => cases xs.mapM (call1 d f) <;> rfl
+  · simp [hf, Lynx.Term.false]
+
+/-- The skew map and `lists:map/2` agree: both raise `function_clause`, both
+return lists with the same elements (the skew one valid), or both raise the
+same exception. -/
+theorem map_agrees (d : Lynx.Dispatcher) (f : Lynx.Term) (m : SkewList Lynx.Term) (hv : m.Valid) :
+    (∃ m', m'.Valid ∧ Erlang.skew_list.«map/2» d f (encode m) = .ok (encode m') ∧
+        Erlang.lists.«map/2» d f (encodeList m.toList) = .ok (encodeList m'.toList)) ∨
+      (∃ e, Erlang.skew_list.«map/2» d f (encode m) = .error e ∧
+        Erlang.lists.«map/2» d f (encodeList m.toList) = .error e) := by
+  rw [map_refines d f m hv, map_link]
+  by_cases hf : isFun f 1
+  · simp only [hf, if_true]
+    have ho := SkewList.mapM_order (call1 d f) m
+    rw [← ho]
+    cases hm : m.mapM (call1 d f) with
+    | ok m' => exact Or.inl ⟨m', SkewList.mapM_valid _ hv hm, rfl, rfl⟩
+    | error e => exact Or.inr ⟨e, rfl, rfl⟩
+  · simp only [hf]
+    exact Or.inr ⟨_, rfl, rfl⟩
+
 end SkewProofs

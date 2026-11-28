@@ -104,6 +104,27 @@ prop_foldr_raises_like_lists() ->
         {F, Acc, S}, {fun2(), elem(), skew()}, pinned_law(foldr_raises_like_lists, [F, Acc, S])
     ).
 
+fun1() ->
+    oneof([
+        oneof([F || F <- skew_list_laws:samples(), is_function(F, 1)]),
+        ?LET(K, elem(), fun(X) -> {K, X} end),
+        ?LET(K, elem(), fun(X) ->
+            case X =:= K of
+                true -> throw(K);
+                false -> X
+            end
+        end),
+        fun(X, _) -> X end,
+        not_a_fun
+    ]).
+
+prop_map_matches_lists() ->
+    ?FORALL({F, S}, {fun1(), skew()}, law(map_matches_lists, [F, S])).
+prop_map_raises_like_lists() ->
+    ?FORALL({F, S}, {fun1(), skew()}, pinned_law(map_raises_like_lists, [F, S])).
+prop_map_preserves_valid() ->
+    ?FORALL({F, S}, {fun1(), skew()}, law(map_preserves_valid, [F, S])).
+
 %% Call recording, backing the Order guarantee: an effectful F logs every call
 %% in the process dictionary and may stop at element K by raising. The trace and
 %% the outcome must equal those of the live lists function.
@@ -149,6 +170,22 @@ prop_foldr_call_order() ->
             S = skew_list:from_list(L),
             traced(fun() -> skew_list:foldr(F, start, S) end) =:=
                 traced(fun() -> lists:foldr(F, start, L) end)
+        end
+    ).
+
+recorder1(Stop, Class) ->
+    F = recorder(Stop, Class),
+    fun(X) -> F(X, none) end.
+
+prop_map_call_order() ->
+    ?FORALL(
+        {L, Stop, Class},
+        {sized_seq(), range(0, 65), oneof([error, throw, exit])},
+        begin
+            F = recorder1(Stop, Class),
+            S = skew_list:from_list(L),
+            Skew = fun() -> skew_list:to_list(skew_list:map(F, S)) end,
+            traced(Skew) =:= traced(fun() -> lists:map(F, L) end)
         end
     ).
 

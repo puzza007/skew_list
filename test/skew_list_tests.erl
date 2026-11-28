@@ -51,7 +51,8 @@ non_skew_input_test_() ->
         ?_assertError(function_clause, skew_list:append([a], skew_list:new())),
         ?_assertError(function_clause, skew_list:append(skew_list:new(), [a])),
         ?_assertError(function_clause, skew_list:foldl(fun(X, A) -> [X | A] end, [], [a])),
-        ?_assertError(function_clause, skew_list:foldr(fun(X, A) -> [X | A] end, [], [a]))
+        ?_assertError(function_clause, skew_list:foldr(fun(X, A) -> [X | A] end, [], [a])),
+        ?_assertError(function_clause, skew_list:map(fun(X) -> X end, [a]))
     ].
 
 %% CUJ 2: older versions stay valid.
@@ -157,3 +158,25 @@ foldr_test_() ->
         ?_assertError({sample, 20}, skew_list:foldr(fun skew_list_laws:sample_raise2/2, acc, S)),
         ?_assertExit({sample, 20}, skew_list:foldr(fun skew_list_laws:sample_exit2/2, acc, S))
     ].
+
+map_test_() ->
+    Id = fun skew_list_laws:sample_id/1,
+    S = skew_list:from_list(lists:seq(1, 20)),
+    [
+        %% map keeps the tree shapes: mapping identity returns the same term.
+        ?_assertEqual(
+            skew_list:from_list(lists:seq(1, N)),
+            skew_list:map(Id, skew_list:from_list(lists:seq(1, N)))
+        )
+     || N <- [0, 1, 3, 4, 7, 15]
+    ] ++
+        [
+            ?_assertEqual(
+                skew_list:from_list([X * 2 || X <- lists:seq(1, 20)]),
+                skew_list:map(fun(X) -> X * 2 end, S)
+            ),
+            ?_assertError(function_clause, skew_list:map(not_a_fun, skew_list:new())),
+            ?_assertError(function_clause, skew_list:map(fun(X, _) -> X end, S)),
+            ?_assertThrow({sample, 1}, skew_list:map(fun skew_list_laws:sample_throw/1, S)),
+            ?_assertError({sample, 1}, skew_list:map(fun skew_list_laws:sample_raise/1, S))
+        ].

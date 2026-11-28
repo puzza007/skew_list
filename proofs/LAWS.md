@@ -46,6 +46,9 @@ order". It lives in `src/skew_list_laws.erl` and is reviewed like
 | `foldl_raises_like_lists` | valid `S`, any `F` in the fun table, `lists:foldl` returns or raises¹: both return or raise alike | as above | T3 | 2026-11-28 | verified |
 | `foldr_matches_lists` | valid `S`, any `F` in the fun table, `lists:foldr(F, Acc, elements(S))` returns¹: `foldr(F, Acc, S) =:= lists:foldr(F, Acc, elements(S))` | `foldr_agrees` (for every dispatcher), `foldr_refines`, `foldr_link`, `SkewList.foldrM_order` | T4 | 2026-11-28 | verified |
 | `foldr_raises_like_lists` | valid `S`, any `F` in the fun table, `lists:foldr` returns or raises¹: both return or raise alike | as above | T4 | 2026-11-28 | verified |
+| `map_matches_lists` | valid `S`, any `F` in the fun table, `lists:map(F, elements(S))` returns¹: `elements(map(F, S)) =:= lists:map(F, elements(S))` | `map_agrees` (for every dispatcher), `map_refines`, `map_link`, `SkewList.mapM_order`, `mapM_valid` | T5 | 2026-11-28 | verified |
+| `map_raises_like_lists` | valid `S`, any `F` in the fun table, `lists:map` returns or raises¹: `{ok, elements(V)}` or `{Class, Reason}` alike | as above | T5 | 2026-11-28 | verified |
+| `map_preserves_valid` | as `map_matches_lists`: `is_valid(map(F, S))` | `map_agrees`, `mapM_valid` | T5 | 2026-11-28 | verified |
 | `obs_samples_reachable` | `length(samples()) =:= 8`; puts the sample funs in the fun table | — | T3 | 2026-11-28 | verified |
 
 `ref_update/3` (trusted) first evaluates `lists:nth(N, L)`, then replaces
