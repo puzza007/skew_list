@@ -4,7 +4,18 @@ Okasaki's skew binary random-access list.
 
 A persistent sequence with O(1) worst-case `cons`, `hd` and `tl`, and
 O(log n) `nth`, `update` and `nthtail`. Positions are 1-based and argument
-order follows `lists`.
+order follows `lists`, and each function returns or raises what the matching
+plain-list operation does.
+
+## Examples
+
+```erlang
+1> S = skew_list:from_list([a, b, c]).
+2> skew_list:nth(3, skew_list:cons(z, S)).
+b
+3> skew_list:to_list(skew_list:update(1, x, S)).
+[x,b,c]
+```
 """.
 
 -compile({no_auto_import, [length/1, hd/1, tl/1]}).
@@ -53,19 +64,37 @@ order follows `lists`.
 %% access (S#skew_list.len), which would add a badrecord check and change the
 %% exceptions the laws pin.
 -record(skew_list, {len :: non_neg_integer(), trees :: [{pos_integer(), tree(term())}]}).
+-doc "A skew list of elements of type `T`. Use this module's functions, not its term.".
 -opaque skew_list(T) :: #skew_list{len :: non_neg_integer(), trees :: [{pos_integer(), tree(T)}]}.
+-doc "A skew list of any elements.".
 -type skew_list() :: skew_list(term()).
 -type tree(T) :: T | {T, tree(T), tree(T)}.
 
 -doc """
 Returns an empty skew list, the counterpart of `[]`. O(1).
+
+## Examples
+
+```erlang
+1> skew_list:to_list(skew_list:new()).
+[]
+```
 """.
+-doc #{group => ~"Building"}.
 -spec new() -> skew_list(none()).
 new() -> #skew_list{len = 0, trees = []}.
 
 -doc """
 Adds `X` at the front, as `[X | L]` does. O(1).
+
+## Examples
+
+```erlang
+1> skew_list:to_list(skew_list:cons(a, skew_list:from_list([b, c]))).
+[a,b,c]
+```
 """.
+-doc #{group => ~"Building"}.
 -spec cons(T, skew_list(T)) -> skew_list(T).
 cons(X, #skew_list{len = Len, trees = Trees}) ->
     #skew_list{len = Len + 1, trees = cons_trees(X, Trees)}.
@@ -78,7 +107,15 @@ cons_trees(X, Trees) -> [{1, X} | Trees].
 Returns the first element. O(1).
 
 Raises `badarg` on an empty list, as `erlang:hd/1` does.
+
+## Examples
+
+```erlang
+1> skew_list:hd(skew_list:from_list([a, b, c])).
+a
+```
 """.
+-doc #{group => ~"Reading"}.
 -spec hd(skew_list(T)) -> T.
 hd(#skew_list{trees = Trees = []}) -> erlang:hd(Trees);
 hd(#skew_list{trees = [{1, X} | _]}) -> X;
@@ -88,7 +125,15 @@ hd(#skew_list{trees = [{_W, {X, _L, _R}} | _]}) -> X.
 Returns the list without its first element. O(1).
 
 Raises `badarg` on an empty list, as `erlang:tl/1` does.
+
+## Examples
+
+```erlang
+1> skew_list:to_list(skew_list:tl(skew_list:from_list([a, b, c]))).
+[b,c]
+```
 """.
+-doc #{group => ~"Slicing"}.
 -spec tl(skew_list(T)) -> skew_list(T).
 tl(#skew_list{trees = Trees = []}) ->
     erlang:tl(Trees);
@@ -100,7 +145,15 @@ tl(#skew_list{len = Len, trees = [{W, {_X, L, R}} | Rest]}) ->
 
 -doc """
 Returns the number of elements, as `erlang:length/1` does. O(1).
+
+## Examples
+
+```erlang
+1> skew_list:length(skew_list:from_list([a, b, c])).
+3
+```
 """.
+-doc #{group => ~"Reading"}.
 -spec length(skew_list()) -> non_neg_integer().
 length(#skew_list{len = Len}) -> Len.
 
@@ -109,7 +162,15 @@ Returns the element at 1-based position `N`. O(min(N, log n)).
 
 Raises `function_clause` when `N` is not an integer between 1 and
 `length(S)`, as `lists:nth/2` does.
+
+## Examples
+
+```erlang
+1> skew_list:nth(2, skew_list:from_list([a, b, c])).
+b
+```
 """.
+-doc #{group => ~"Reading"}.
 -spec nth(pos_integer(), skew_list(T)) -> T.
 nth(N, #skew_list{len = Len, trees = Trees}) when is_integer(N), N >= 1, N =< Len ->
     nth_trees(N - 1, Trees).
@@ -133,7 +194,15 @@ O(min(N, log n)).
 
 Raises `function_clause` when `N` is not an integer between 1 and
 `length(S)`, as `nth/2` does.
+
+## Examples
+
+```erlang
+1> skew_list:to_list(skew_list:update(2, x, skew_list:from_list([a, b, c]))).
+[a,x,c]
+```
 """.
+-doc #{group => ~"Transforming"}.
 -spec update(pos_integer(), T, skew_list(T)) -> skew_list(T).
 update(N, X, #skew_list{len = Len, trees = Trees}) when is_integer(N), N >= 1, N =< Len ->
     #skew_list{len = Len, trees = update_trees(N - 1, X, Trees)}.
@@ -156,7 +225,15 @@ Returns `S` without its first `N` elements. O(log n).
 
 `nthtail(0, S)` returns `S`. Raises `function_clause` when `N` is not an
 integer between 0 and `length(S)`, as `lists:nthtail/2` does.
+
+## Examples
+
+```erlang
+1> skew_list:to_list(skew_list:nthtail(2, skew_list:from_list([a, b, c]))).
+[c]
+```
 """.
+-doc #{group => ~"Slicing"}.
 -spec nthtail(non_neg_integer(), skew_list(T)) -> skew_list(T).
 nthtail(0, #skew_list{} = S) ->
     S;
@@ -180,7 +257,15 @@ drop_tree(W, K, {_X, L, R}, Rest) ->
 
 -doc """
 Returns the elements as a plain list, in order. O(n).
+
+## Examples
+
+```erlang
+1> skew_list:to_list(skew_list:from_list([a, b, c])).
+[a,b,c]
+```
 """.
+-doc #{group => ~"Reading"}.
 -spec to_list(skew_list(T)) -> [T].
 to_list(#skew_list{trees = Trees}) -> to_list_spine(Trees).
 
@@ -201,7 +286,16 @@ to_list_tree(W, {X, L, R}, Acc) ->
 Builds a skew list holding the elements of `L` in order. O(length(L)).
 
 Raises `badarg` when `L` is not a proper list, as `erlang:length/1` does.
+
+## Examples
+
+```erlang
+1> S = skew_list:from_list([a, b, c]).
+2> {skew_list:length(S), skew_list:last(S)}.
+{3,c}
+```
 """.
+-doc #{group => ~"Building"}.
 -spec from_list([T]) -> skew_list(T).
 from_list(L) ->
     build(erlang:length(L), L).
@@ -209,14 +303,30 @@ from_list(L) ->
 -doc """
 Returns a skew list holding the elements of `S` in reverse order, as
 `lists:reverse/1` does for plain lists. O(n).
+
+## Examples
+
+```erlang
+1> skew_list:to_list(skew_list:reverse(skew_list:from_list([a, b, c]))).
+[c,b,a]
+```
 """.
+-doc #{group => ~"Transforming"}.
 -spec reverse(skew_list(T)) -> skew_list(T).
 reverse(#skew_list{len = N} = S) -> build_rev(N, to_list(S)).
 
 -doc """
 Returns a skew list holding the elements of `S1` followed by those of `S2`,
 as `lists:append/2` does for plain lists. O(length(S1)).
+
+## Examples
+
+```erlang
+1> skew_list:to_list(skew_list:append(skew_list:from_list([a, b]), skew_list:from_list([c]))).
+[a,b,c]
+```
 """.
+-doc #{group => ~"Building"}.
 -spec append(skew_list(T), skew_list(T)) -> skew_list(T).
 %% Rebuilding both lists in one pass is cheaper than consing the elements of
 %% S1 onto S2 one by one while S2 is no longer than S1, and is still
@@ -232,7 +342,15 @@ does: `F(X1, Acc)`, then `F(X2, Acc1)`, and so on. O(n) calls to `F`.
 
 Raises `function_clause` when `F` is not a fun of arity 2, even for an empty
 list. An exception raised by `F` passes through unchanged.
+
+## Examples
+
+```erlang
+1> skew_list:foldl(fun(X, Acc) -> [X | Acc] end, [], skew_list:from_list([a, b, c])).
+[c,b,a]
+```
 """.
+-doc #{group => ~"Folding"}.
 -spec foldl(fun((T, A) -> A), A, skew_list(T)) -> A.
 foldl(F, Acc, #skew_list{trees = Trees}) when is_function(F, 2) ->
     foldl_spine(F, Acc, Trees).
@@ -258,7 +376,15 @@ does: `F(Xn, Acc)`, then `F(Xn-1, Acc1)`, and so on. O(n) calls to `F`.
 
 Raises `function_clause` when `F` is not a fun of arity 2, even for an empty
 list. An exception raised by `F` passes through unchanged.
+
+## Examples
+
+```erlang
+1> skew_list:foldr(fun(X, Acc) -> [X | Acc] end, [], skew_list:from_list([a, b, c])).
+[a,b,c]
+```
 """.
+-doc #{group => ~"Folding"}.
 -spec foldr(fun((T, A) -> A), A, skew_list(T)) -> A.
 foldr(F, Acc, #skew_list{trees = Trees}) when is_function(F, 2) ->
     foldr_spine(F, Acc, Trees).
@@ -285,7 +411,15 @@ shapes are kept, so the result is canonical. O(n) calls to `F`.
 
 Raises `function_clause` when `F` is not a fun of arity 1, even for an empty
 list. An exception raised by `F` passes through unchanged.
+
+## Examples
+
+```erlang
+1> skew_list:to_list(skew_list:map(fun(X) -> X * 2 end, skew_list:from_list([1, 2, 3]))).
+[2,4,6]
+```
 """.
+-doc #{group => ~"Transforming"}.
 -spec map(fun((T) -> U), skew_list(T)) -> skew_list(U).
 map(F, #skew_list{len = Len, trees = Trees}) when is_function(F, 1) ->
     #skew_list{len = Len, trees = map_spine(F, Trees)}.
@@ -315,7 +449,16 @@ element to the last. O(n) calls to `Pred`.
 Raises `function_clause` when `Pred` is not a fun of arity 1, even for an
 empty list, and `{bad_filter, V}` when `Pred` returns a non-boolean `V`. An
 exception raised by `Pred` passes through unchanged.
+
+## Examples
+
+```erlang
+1> Odd = fun(X) -> X rem 2 =:= 1 end.
+2> skew_list:to_list(skew_list:filter(Odd, skew_list:from_list([1, 2, 3, 4, 5]))).
+[1,3,5]
+```
 """.
+-doc #{group => ~"Transforming"}.
 -spec filter(fun((T) -> boolean()), skew_list(T)) -> skew_list(T).
 filter(Pred, #skew_list{trees = Trees}) when is_function(Pred, 1) ->
     Kept = filter_spine(Pred, Trees, []),
@@ -347,7 +490,15 @@ filter_keep(V, _X, _Kept) -> error({bad_filter, V}).
 Returns the last element. O(log n).
 
 Raises `function_clause` on an empty list, as `lists:last/1` does.
+
+## Examples
+
+```erlang
+1> skew_list:last(skew_list:from_list([a, b, c])).
+c
+```
 """.
+-doc #{group => ~"Reading"}.
 -spec last(skew_list(T)) -> T.
 last(#skew_list{trees = Trees}) -> last_spine(Trees).
 
@@ -361,7 +512,15 @@ last_tree(W, {_X, _L, R}) -> last_tree(W div 2, R).
 -doc """
 Returns `true` if `X` is `=:=` to some element of `S`, as `lists:member/2`
 does. Stops at the first match. O(n).
+
+## Examples
+
+```erlang
+1> skew_list:member(b, skew_list:from_list([a, b, c])).
+true
+```
 """.
+-doc #{group => ~"Reading"}.
 -spec member(term(), skew_list()) -> boolean().
 member(X, #skew_list{trees = Trees}) -> member_spine(X, Trees).
 
@@ -380,7 +539,15 @@ the first `false`. O(n) calls to `Pred`.
 
 Raises `function_clause` when `Pred` is not a fun of arity 1, even for an
 empty list, and `{case_clause, V}` when `Pred` returns a non-boolean `V`.
+
+## Examples
+
+```erlang
+1> skew_list:all(fun(X) -> X > 0 end, skew_list:from_list([1, 2, 3])).
+true
+```
 """.
+-doc #{group => ~"Reading"}.
 -spec all(fun((T) -> boolean()), skew_list(T)) -> boolean().
 all(Pred, #skew_list{trees = Trees}) when is_function(Pred, 1) -> all_spine(Pred, Trees).
 
@@ -399,7 +566,15 @@ the first `true`. O(n) calls to `Pred`.
 
 Raises `function_clause` when `Pred` is not a fun of arity 1, even for an
 empty list, and `{case_clause, V}` when `Pred` returns a non-boolean `V`.
+
+## Examples
+
+```erlang
+1> skew_list:any(fun(X) -> X > 2 end, skew_list:from_list([1, 2, 3])).
+true
+```
 """.
+-doc #{group => ~"Reading"}.
 -spec any(fun((T) -> boolean()), skew_list(T)) -> boolean().
 any(Pred, #skew_list{trees = Trees}) when is_function(Pred, 1) -> any_spine(Pred, Trees).
 
@@ -423,7 +598,15 @@ Returns the first `Len` elements of `S`, or all of them when `S` is shorter,
 as `lists:sublist/2` does. O(Len + log n).
 
 Raises `function_clause` when `Len` is not an integer `>= 0`.
+
+## Examples
+
+```erlang
+1> skew_list:to_list(skew_list:sublist(skew_list:from_list([a, b, c, d]), 2)).
+[a,b]
+```
 """.
+-doc #{group => ~"Slicing"}.
 -spec sublist(skew_list(T), non_neg_integer()) -> skew_list(T).
 sublist(#skew_list{trees = Trees}, Len) when is_integer(Len), Len >= 0 ->
     Taken = take_trees(Len, Trees, []),
@@ -436,7 +619,15 @@ Returns up to `Len` elements of `S` starting at 1-based position `Start`, as
 When `Start - 1` is past the end the result is empty, whatever `Len` is.
 Otherwise raises `function_clause` when `Start` is not an integer `>= 1` or
 `Len` is not an integer `>= 0`, as `lists:sublist/3` does.
+
+## Examples
+
+```erlang
+1> skew_list:to_list(skew_list:sublist(skew_list:from_list([a, b, c, d]), 2, 2)).
+[b,c]
+```
 """.
+-doc #{group => ~"Slicing"}.
 -spec sublist(skew_list(T), pos_integer(), non_neg_integer()) -> skew_list(T).
 sublist(#skew_list{} = S, Start, Len) when is_integer(Start), Start >= 1 ->
     sublist_from(S, Start - 1, Len).
@@ -451,7 +642,16 @@ Splits `S` after its first `N` elements, as `lists:split/2` does: returns
 `{Prefix, Suffix}`. O(N + log n).
 
 Raises `badarg` when `N` is not an integer between 0 and `length(S)`.
+
+## Examples
+
+```erlang
+1> {P, Q} = skew_list:split(1, skew_list:from_list([a, b, c])).
+2> {skew_list:to_list(P), skew_list:to_list(Q)}.
+{[a],[b,c]}
+```
 """.
+-doc #{group => ~"Slicing"}.
 -spec split(non_neg_integer(), skew_list(T)) -> {skew_list(T), skew_list(T)}.
 split(N, #skew_list{len = Size, trees = Trees} = S) when is_integer(N), N >= 0, N =< Size ->
     {build_rev(N, take_trees(N, Trees, [])), nthtail(N, S)};
@@ -492,7 +692,15 @@ O(log n) time and memory: equal subtrees are shared. Sending the result to
 another process or storing it in ETS copies it flat, at O(n).
 
 Raises `function_clause` when `N` is not an integer `>= 0`.
+
+## Examples
+
+```erlang
+1> skew_list:to_list(skew_list:duplicate(3, x)).
+[x,x,x]
+```
 """.
+-doc #{group => ~"Building"}.
 -spec duplicate(non_neg_integer(), T) -> skew_list(T).
 duplicate(N, X) when is_integer(N), N >= 0 ->
     #skew_list{len = N, trees = dup_trees(spine_sizes(N), X)}.
@@ -513,7 +721,15 @@ does. Lists of equal length have the same tree shapes, so the trees are
 paired directly. O(n).
 
 Raises `function_clause` when the lengths differ.
+
+## Examples
+
+```erlang
+1> skew_list:to_list(skew_list:zip(skew_list:from_list([a, b]), skew_list:from_list([1, 2]))).
+[{a,1},{b,2}]
+```
 """.
+-doc #{group => ~"Transforming"}.
 -spec zip(skew_list(A), skew_list(B)) -> skew_list({A, B}).
 zip(#skew_list{len = N, trees = As}, #skew_list{len = N, trees = Bs}) ->
     #skew_list{len = N, trees = zip_spine(As, Bs)}.
@@ -531,7 +747,16 @@ Splits a skew list of pairs into the list of first and the list of second
 elements, as `lists:unzip/1` does. Both keep the tree shapes. O(n).
 
 Raises `function_clause` when an element is not a 2-tuple.
+
+## Examples
+
+```erlang
+1> {L, R} = skew_list:unzip(skew_list:from_list([{a, 1}, {b, 2}])).
+2> {skew_list:to_list(L), skew_list:to_list(R)}.
+{[a,b],[1,2]}
+```
 """.
+-doc #{group => ~"Transforming"}.
 -spec unzip(skew_list({A, B})) -> {skew_list(A), skew_list(B)}.
 unzip(#skew_list{len = N, trees = Trees}) ->
     {As, Bs} = unzip_spine(Trees),
@@ -562,7 +787,17 @@ kept. O(n) calls to `F`.
 
 Raises `function_clause` when `F` is not a fun of arity 2, even for an empty
 list, and `{badmatch, V}` when `F` returns a `V` that is not a 2-tuple.
+
+## Examples
+
+```erlang
+1> F = fun(X, Sum) -> {X * 2, Sum + X} end.
+2> {S, Sum} = skew_list:mapfoldl(F, 0, skew_list:from_list([1, 2, 3])).
+3> {skew_list:to_list(S), Sum}.
+{[2,4,6],6}
+```
 """.
+-doc #{group => ~"Folding"}.
 -spec mapfoldl(fun((T, A) -> {U, A}), A, skew_list(T)) -> {skew_list(U), A}.
 mapfoldl(F, Acc, #skew_list{len = N, trees = Trees}) when is_function(F, 2) ->
     {Trees1, Acc1} = mapfoldl_spine(F, Acc, Trees),
@@ -591,7 +826,17 @@ Maps and folds in one pass from the last element to the first, as
 
 Raises `function_clause` when `F` is not a fun of arity 2, even for an empty
 list, and `{badmatch, V}` when `F` returns a `V` that is not a 2-tuple.
+
+## Examples
+
+```erlang
+1> F = fun(X, Sum) -> {Sum, Sum + X} end.
+2> {S, Sum} = skew_list:mapfoldr(F, 0, skew_list:from_list([1, 2, 3])).
+3> {skew_list:to_list(S), Sum}.
+{[5,3,0],6}
+```
 """.
+-doc #{group => ~"Folding"}.
 -spec mapfoldr(fun((T, A) -> {U, A}), A, skew_list(T)) -> {skew_list(U), A}.
 mapfoldr(F, Acc, #skew_list{len = N, trees = Trees}) when is_function(F, 2) ->
     {Trees1, Acc1} = mapfoldr_spine(F, Acc, Trees),

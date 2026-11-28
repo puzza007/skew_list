@@ -6,7 +6,7 @@ with O(1) worst-case `cons`, `hd` and `tl`, and O(log n) `nth`, `update` and
 export has laws comparing it with the plain-list operation, proved in Lean 4
 with [Lynx](https://github.com/josevalim/lynx).
 
-Status: 1.0.0, stable API; 31 exports, 73 proved laws.
+Status: 1.0.0, stable API; 28 exports, 73 proved laws.
 
 ## Why
 
@@ -54,7 +54,7 @@ shape.
 
 ## What is proven
 
-The laws are in [proofs/LAWS.md](proofs/LAWS.md). All 73 are kernel-checked
+The laws are in the [law catalogue](proofs/LAWS.md). All 73 are kernel-checked
 on:
 
 | Component | Version |
@@ -89,7 +89,7 @@ are covered by EUnit and PropEr only; the laws also held unchanged on OTP
 ## Benchmarks
 
 At 1,000,000 elements, OTP 29.1.3 on an Intel Core i9-14900KF (Linux). Full
-tables from 16 elements up are in [bench/RESULTS.md](bench/RESULTS.md);
+tables from 16 elements up are in the [benchmark results](bench/RESULTS.md);
 `skew_list_bench` reproduces them.
 
 | Operation | `skew_list` | plain list | `array` |

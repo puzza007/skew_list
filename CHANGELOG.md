@@ -9,7 +9,7 @@ exception value that changed on a pin bump.
 
 ## [1.0.0] - 2026-11-29
 
-The first published release. The API is stable: the 31 exports and their
+The first published release. The API is stable: the 28 exports and their
 laws are those of 0.5.0, and later releases follow semantic versioning.
 
 Verified on OTP 29.1.3, Elixir 1.20.5, Lynx `0126a98`, Lean 4.36.0;
@@ -21,6 +21,8 @@ Verified on OTP 29.1.3, Elixir 1.20.5, Lynx `0126a98`, Lean 4.36.0;
 - The README is shorter; the full benchmark tables are in `bench/RESULTS.md`,
   and the docs and package include it and `proofs/LAWS.md`.
 - The proofs build without Lean warnings.
+- Every function's docs include a shell example, checked by `ct_doctest` on
+  OTP 29, and the functions are grouped on hexdocs.
 
 ## [0.5.0] - 2026-11-29 (local, not published)
 

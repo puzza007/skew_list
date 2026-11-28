@@ -320,3 +320,14 @@ mapfold_test_() ->
         ?_assertError({badmatch, 'maybe'}, skew_list:mapfoldl(fun(_, _) -> 'maybe' end, 0, S)),
         ?_assertError({badmatch, 'maybe'}, skew_list:mapfoldr(fun(_, _) -> 'maybe' end, 0, S))
     ].
+
+%% Runs every example in the module's docs. ct_doctest ships with
+%% common_test from OTP 29; older releases skip this test. missing_tests
+%% set to [] also fails if an exported function has no example.
+doctest_test_() ->
+    case code:ensure_loaded(ct_doctest) of
+        {module, ct_doctest} ->
+            ?_assertEqual(ok, ct_doctest:module(skew_list, [{missing_tests, []}]));
+        _ ->
+            []
+    end.
