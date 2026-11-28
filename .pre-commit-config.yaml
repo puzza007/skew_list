@@ -1,4 +1,8 @@
 # Install with `pipx install pre-commit && pre-commit install`.
+# Local hooks run through `mise exec` so they always use the pinned OTP and
+# Elixir from .tool-versions, whatever PATH the committing shell or Git client
+# has. A bare rebar3 from another OTP rebuilds _build/default/plugins with
+# beams the pinned OTP cannot load ("corrupt atom table").
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v5.0.0
@@ -9,13 +13,13 @@ repos:
     hooks:
       - id: erlfmt
         name: erlfmt
-        entry: rebar3 fmt --check
+        entry: mise exec -- rebar3 fmt --check
         language: system
         pass_filenames: false
         files: \.(erl|hrl|config)$
       - id: mix-format
         name: mix format (proofs)
-        entry: bash -c 'cd proofs && mix format --check-formatted'
+        entry: bash -c 'cd proofs && mise exec -- mix format --check-formatted'
         language: system
         pass_filenames: false
         files: ^proofs/.*\.exs?$
