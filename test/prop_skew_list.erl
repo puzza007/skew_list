@@ -33,7 +33,15 @@ run([tl | Ops], S) ->
 skew_pair() ->
     oneof([{skew(), skew()}, ?LET(S, skew(), {S, skew_list:from_list(skew_list:to_list(S))})]).
 
-elem() -> oneof([integer(), atom(), {integer(), integer(), integer()}, list(integer())]).
+%% A fixed set of atoms: atom() makes new ones, and the atom table is never
+%% collected, so 10,000 cases per property would exhaust it.
+elem() ->
+    oneof([
+        integer(),
+        elements([a, b, c, true, false, 'maybe', undefined]),
+        {integer(), integer(), integer()},
+        list(integer())
+    ]).
 
 %% A law without a requires predicate holds for every input.
 check(Req, Ens, Args) ->
