@@ -78,3 +78,18 @@ prop_equal_iff_elements_equal() ->
 prop_obs_hd_cons() -> ?FORALL({X, S}, {elem(), skew()}, law(obs_hd_cons, [X, S])).
 prop_obs_tl_cons() -> ?FORALL({X, S}, {elem(), skew()}, law(obs_tl_cons, [X, S])).
 prop_obs_length_cons() -> ?FORALL({X, S}, {elem(), skew()}, law(obs_length_cons, [X, S])).
+
+pos() -> oneof([integer(-2, 40), float(), atom()]).
+
+prop_nth_matches_lists() -> ?FORALL({N, S}, {pos(), skew()}, law(nth_matches_lists, [N, S])).
+prop_nth_raises_like_lists() ->
+    ?FORALL({N, S}, {pos(), skew()}, pinned_law(nth_raises_like_lists, [N, S])).
+prop_update_matches_ref_update() ->
+    ?FORALL({N, X, S}, {pos(), elem(), skew()}, law(update_matches_ref_update, [N, X, S])).
+prop_update_raises_like_ref_update() ->
+    ?FORALL(
+        {N, X, S}, {pos(), elem(), skew()}, pinned_law(update_raises_like_ref_update, [N, X, S])
+    ).
+prop_update_preserves_valid() ->
+    ?FORALL({N, X, S}, {pos(), elem(), skew()}, law(update_preserves_valid, [N, X, S])).
+prop_obs_nth_1_is_hd() -> ?FORALL(S, skew(), law(obs_nth_1_is_hd, [S])).

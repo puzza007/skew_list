@@ -29,6 +29,15 @@ order". It lives in `src/skew_list_laws.erl` and is reviewed like
 | `obs_hd_cons` | valid `S`: `hd(cons(X, S)) =:= X` | `cons_refines`, `hd_refines` | 2 | | verified |
 | `obs_tl_cons` | valid `S`: `tl(cons(X, S)) =:= S` | `tl_cons` | 2 | | verified |
 | `obs_length_cons` | valid `S`: `length(cons(X, S)) =:= length(S) + 1` | `cons_refines` | 2 | | verified |
+| `nth_matches_lists` | valid `S`, integer `1 =< N =< length(S)`: `nth(N, S) =:= lists:nth(N, elements(S))` | `nth_refines`, `nth_correct`, `nth_link` | 3 | | verified |
+| `nth_raises_like_lists` | valid `S`, any `N`: `nth(N, S)` and `lists:nth(N, elements(S))` return or raise alike | as above | 3 | | verified |
+| `update_matches_ref_update` | valid `S`, `N` in range: `elements(update(N, X, S)) =:= ref_update(N, X, elements(S))` | `update_refines`, `update_correct`, `ref_update_link` | 3 | | verified |
+| `update_raises_like_ref_update` | valid `S`, any `N`: `update` and `ref_update` return or raise alike | as above | 3 | | verified |
+| `update_preserves_valid` | valid `S`, `N` in range: `is_valid(update(N, X, S))` | `update_valid` | 3 | | verified |
+| `obs_nth_1_is_hd` | valid non-empty `S`: `nth(1, S) =:= hd(S)` | `nth_correct`, `hd_correct` | 3 | | verified |
+
+`ref_update/3` (trusted) first evaluates `lists:nth(N, L)`, then replaces
+position `N` by direct recursion, so its only OTP dependency is `lists:nth/2`.
 
 Every law with a `valid S` precondition gets its model value from
 `is_valid_sound` (`lynx_lean/LawHelpers.lean`): a term that `is_valid/1`

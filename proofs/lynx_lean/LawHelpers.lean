@@ -295,4 +295,16 @@ theorem is_proper_sound : ∀ (l : Lynx.Term),
     exact ⟨x :: ys, rfl⟩
   | _ => intro h; simp [Erlang.skew_list_laws.«is_proper/1»] at h
 
+theorem valid_in_range_sound (n v : Lynx.Term)
+    (h : Erlang.skew_list_laws.«valid_in_range/2» n v = .ok (.atom "true")) :
+    ∃ (k : Int) (m : SkewList Lynx.Term), n = .integer k ∧ m.Valid ∧ v = encode m ∧ 1 ≤ k ∧ k ≤ m.len := by
+  simp only [Erlang.skew_list_laws.«valid_in_range/2», Lynx.Except.andAlso_eq_true] at h
+  obtain ⟨hv, hint, hge, hle⟩ := h
+  obtain ⟨m, hm, rfl⟩ := is_valid_sound _ hv
+  cases n with
+  | integer k =>
+    simp [Erlang.skew_list.«length/1», encode, bind, Except.bind] at hge hle
+    exact ⟨k, m, rfl, hm, rfl, hge, hle⟩
+  | _ => simp [Erlang.erlang.«is_integer/1»] at hint
+
 end SkewProofs

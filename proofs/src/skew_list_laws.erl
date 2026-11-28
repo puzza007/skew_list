@@ -41,7 +41,21 @@ laws and functions up by the same name and arity.
     obs_tl_cons_ensures/2,
     obs_length_cons_requires/2,
     obs_length_cons_ensures/2,
+    nth_matches_lists_requires/2,
+    nth_matches_lists_ensures/2,
+    nth_raises_like_lists_requires/2,
+    nth_raises_like_lists_ensures/2,
+    update_matches_ref_update_requires/3,
+    update_matches_ref_update_ensures/3,
+    update_raises_like_ref_update_requires/3,
+    update_raises_like_ref_update_ensures/3,
+    update_preserves_valid_requires/3,
+    update_preserves_valid_ensures/3,
+    obs_nth_1_is_hd_requires/1,
+    obs_nth_1_is_hd_ensures/1,
     is_valid/1,
+    valid_in_range/2,
+    ref_update/3,
     is_proper/1,
     elements/1
 ]).
@@ -370,6 +384,141 @@ simp [«obs_length_cons_ensures/2», SkewProofs.cons_refines, bind, Except.bind,
 """
 ).
 
+-law(#{
+    name => {nth_matches_lists, [n, s]},
+    requires => nth_matches_lists_requires,
+    ensures => nth_matches_lists_ensures
+}).
+-proof(
+    ~"""
+simp only [«nth_matches_lists_requires/2»] at requires
+obtain ⟨k, m, rfl, hv, rfl, h1, h2⟩ := SkewProofs.valid_in_range_sound _ _ requires
+have hc := SkewModel.SkewList.nth_correct hv k
+have hlen := SkewModel.SkewList.length_correct hv
+have hi : (k - 1).toNat < m.toList.length := by omega
+obtain ⟨y, hy⟩ : ∃ y, SkewModel.List.nthE k m.toList = .ok y :=
+  ⟨_, by rw [SkewModel.List.nthE_spec, if_pos h1, List.getElem?_eq_getElem hi]⟩
+simp only [«nth_matches_lists_ensures/2», SkewProofs.nth_refines _ _ hv, hc, hy, Except.mapError, bind,
+  Except.bind, SkewProofs.elements_encode _ hv.1, SkewProofs.nth_link]
+exact Erlang.erlang.«=:=/2_self» _
+"""
+).
+
+-law(#{
+    name => {nth_raises_like_lists, [n, s]},
+    requires => nth_raises_like_lists_requires,
+    ensures => nth_raises_like_lists_ensures
+}).
+-proof(
+    ~"""
+simp only [«nth_raises_like_lists_requires/2»] at requires
+obtain ⟨m, hv, rfl⟩ := SkewProofs.is_valid_sound _ requires
+have hc := SkewModel.SkewList.nth_correct hv
+cases n with
+| integer k =>
+  simp only [«nth_raises_like_lists_ensures/2», SkewProofs.nth_refines _ _ hv, hc, bind, Except.bind,
+    SkewProofs.elements_encode _ hv.1, SkewProofs.nth_link]
+  cases SkewModel.List.nthE k m.toList with
+  | ok y => simp [Except.mapError, Lynx.Except.tryWith]
+  | error e => cases e <;> simp [Except.mapError, Lynx.Except.tryWith, SkewProofs.encodeError]
+| _ =>
+  simp [«nth_raises_like_lists_ensures/2», SkewProofs.nth_refines _ _ hv, bind, Except.bind,
+    SkewProofs.elements_encode _ hv.1, SkewProofs.nth_link, Lynx.Except.tryWith]
+"""
+).
+
+-law(#{
+    name => {update_matches_ref_update, [n, x, s]},
+    requires => update_matches_ref_update_requires,
+    ensures => update_matches_ref_update_ensures
+}).
+-proof(
+    ~"""
+simp only [«update_matches_ref_update_requires/3»] at requires
+obtain ⟨k, m, rfl, hv, rfl, h1, h2⟩ := SkewProofs.valid_in_range_sound _ _ requires
+obtain ⟨m', hu⟩ : ∃ m', m.update k x = .ok m' := ⟨_, by simp [SkewModel.SkewList.update, h1, h2]; rfl⟩
+have hv' := SkewModel.SkewList.update_valid hv hu
+have hc := SkewModel.SkewList.update_correct hv k x
+rw [hu] at hc
+simp only [Except.map] at hc
+simp only [«update_matches_ref_update_ensures/3», SkewProofs.update_refines _ _ _ hv, hu, Except.map,
+  Except.mapError, bind, Except.bind, SkewProofs.elements_encode _ hv'.1, SkewProofs.elements_encode _ hv.1,
+  SkewProofs.ref_update_link, ← hc]
+exact Erlang.erlang.«=:=/2_self» _
+"""
+).
+
+-law(#{
+    name => {update_raises_like_ref_update, [n, x, s]},
+    requires => update_raises_like_ref_update_requires,
+    ensures => update_raises_like_ref_update_ensures
+}).
+-proof(
+    ~"""
+simp only [«update_raises_like_ref_update_requires/3»] at requires
+obtain ⟨m, hv, rfl⟩ := SkewProofs.is_valid_sound _ requires
+cases n with
+| integer k =>
+  have hc := SkewModel.SkewList.update_correct hv k x
+  simp only [«update_raises_like_ref_update_ensures/3», SkewProofs.update_refines _ _ _ hv, bind, Except.bind,
+    SkewProofs.elements_encode _ hv.1, SkewProofs.ref_update_link]
+  cases hu : m.update k x with
+  | ok m' =>
+    have hv' := SkewModel.SkewList.update_valid hv hu
+    rw [hu] at hc
+    simp only [Except.map] at hc
+    simp [← hc, Except.map, Except.mapError, Lynx.Except.tryWith, SkewProofs.elements_encode _ hv'.1, bind,
+      Except.bind]
+  | error e =>
+    rw [hu] at hc
+    simp only [Except.map] at hc
+    cases e <;> simp [← hc, Except.map, Except.mapError, Lynx.Except.tryWith, SkewProofs.encodeError]
+| _ =>
+  simp [«update_raises_like_ref_update_ensures/3», SkewProofs.update_refines _ _ _ hv, bind, Except.bind,
+    SkewProofs.elements_encode _ hv.1, SkewProofs.ref_update_link, Lynx.Except.tryWith]
+"""
+).
+
+-law(#{
+    name => {update_preserves_valid, [n, x, s]},
+    requires => update_preserves_valid_requires,
+    ensures => update_preserves_valid_ensures
+}).
+-proof(
+    ~"""
+simp only [«update_preserves_valid_requires/3»] at requires
+obtain ⟨k, m, rfl, hv, rfl, h1, h2⟩ := SkewProofs.valid_in_range_sound _ _ requires
+obtain ⟨m', hu⟩ : ∃ m', m.update k x = .ok m' := ⟨_, by simp [SkewModel.SkewList.update, h1, h2]; rfl⟩
+simp only [«update_preserves_valid_ensures/3», SkewProofs.update_refines _ _ _ hv, hu, Except.map,
+  Except.mapError, bind, Except.bind]
+exact SkewProofs.is_valid_encode _ (SkewModel.SkewList.update_valid hv hu)
+"""
+).
+
+-law(#{
+    name => {obs_nth_1_is_hd, [s]},
+    requires => obs_nth_1_is_hd_requires,
+    ensures => obs_nth_1_is_hd_ensures
+}).
+-proof(
+    ~"""
+simp only [«obs_nth_1_is_hd_requires/1», Lynx.Term.true] at requires
+rw [Lynx.Except.andAlso_eq_true] at requires
+obtain ⟨hvalid, hpos⟩ := requires
+obtain ⟨m, hv, rfl⟩ := SkewProofs.is_valid_sound _ hvalid
+simp [SkewProofs.length_refines, bind, Except.bind] at hpos
+have hlen := SkewModel.SkewList.length_correct hv
+obtain ⟨y, ys, hys⟩ : ∃ y ys, m.toList = y :: ys := by
+  cases h : m.toList with
+  | nil => rw [h] at hlen; simp at hlen; omega
+  | cons y ys => exact ⟨y, ys, rfl⟩
+simp only [«obs_nth_1_is_hd_ensures/1», SkewProofs.nth_refines _ _ hv, SkewModel.SkewList.nth_correct hv,
+  hys, SkewModel.List.nthE_one, SkewProofs.hd_refines _ hv.1, SkewModel.SkewList.hd_correct,
+  SkewModel.List.hdE, Except.mapError, bind, Except.bind]
+exact Erlang.erlang.«=:=/2_self» _
+"""
+).
+
 %% Predicates
 
 new_matches_list_ensures() -> elements(skew_list:new()) =:= [].
@@ -453,6 +602,45 @@ obs_tl_cons_ensures(X, S) -> skew_list:tl(skew_list:cons(X, S)) =:= S.
 obs_length_cons_requires(_X, S) -> is_valid(S).
 obs_length_cons_ensures(X, S) -> skew_list:length(skew_list:cons(X, S)) =:= skew_list:length(S) + 1.
 
+nth_matches_lists_requires(N, S) -> valid_in_range(N, S).
+nth_matches_lists_ensures(N, S) -> skew_list:nth(N, S) =:= lists:nth(N, elements(S)).
+
+nth_raises_like_lists_requires(_N, S) -> is_valid(S).
+nth_raises_like_lists_ensures(N, S) ->
+    (try skew_list:nth(N, S) of
+        V -> {ok, V}
+    catch
+        C:R -> {C, R}
+    end) =:=
+        (try lists:nth(N, elements(S)) of
+            V -> {ok, V}
+        catch
+            C:R -> {C, R}
+        end).
+
+update_matches_ref_update_requires(N, _X, S) -> valid_in_range(N, S).
+update_matches_ref_update_ensures(N, X, S) ->
+    elements(skew_list:update(N, X, S)) =:= ref_update(N, X, elements(S)).
+
+update_raises_like_ref_update_requires(_N, _X, S) -> is_valid(S).
+update_raises_like_ref_update_ensures(N, X, S) ->
+    (try skew_list:update(N, X, S) of
+        V -> {ok, elements(V)}
+    catch
+        C:R -> {C, R}
+    end) =:=
+        (try ref_update(N, X, elements(S)) of
+            V -> {ok, V}
+        catch
+            C:R -> {C, R}
+        end).
+
+update_preserves_valid_requires(N, _X, S) -> valid_in_range(N, S).
+update_preserves_valid_ensures(N, X, S) -> is_valid(skew_list:update(N, X, S)).
+
+obs_nth_1_is_hd_requires(S) -> is_valid(S) andalso skew_list:length(S) > 0.
+obs_nth_1_is_hd_ensures(S) -> skew_list:nth(1, S) =:= skew_list:hd(S).
+
 %% Trusted helpers. A maintainer reviews these before laws use them.
 
 -doc "The elements of a skew list in order: the reference every results law compares against.".
@@ -506,3 +694,18 @@ sum_sizes([{W, _} | Rest]) -> W + sum_sizes(Rest).
 is_proper([]) -> true;
 is_proper([_ | T]) -> is_proper(T);
 is_proper(_) -> false.
+
+-doc "Valid skew list with an integer position inside it.".
+valid_in_range(N, S) ->
+    is_valid(S) andalso is_integer(N) andalso N >= 1 andalso N =< skew_list:length(S).
+
+-doc """
+Trusted reference for `skew_list:update/3`: raises what `lists:nth(N, L)`
+raises, otherwise replaces position `N` of `L` with `X`.
+""".
+ref_update(N, X, L) ->
+    _ = lists:nth(N, L),
+    rep(N, X, L).
+
+rep(1, X, [_ | T]) -> [X | T];
+rep(N, X, [H | T]) -> [H | rep(N - 1, X, T)].

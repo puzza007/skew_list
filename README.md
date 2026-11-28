@@ -7,9 +7,9 @@ order follows `lists`. Every exported function has laws comparing it with
 the equivalent plain-list operation, and those laws are proved in Lean 4
 with [Lynx](https://github.com/josevalim/lynx).
 
-> Status: in development. Tier 1 core is exported: `new/0`, `cons/2`, `hd/1`,
-> `tl/1`, `length/1`, `to_list/1`, `from_list/1`. `nth/2`, `update/3` and
-> `nthtail/2` come next.
+> Status: in development. Exported: `new/0`, `cons/2`, `hd/1`, `tl/1`,
+> `length/1`, `nth/2`, `update/3`, `to_list/1`, `from_list/1`. `nthtail/2`
+> comes next.
 
 ## Why
 
@@ -29,6 +29,8 @@ with [Lynx](https://github.com/josevalim/lynx).
 | `hd(S) -> X` | O(1) | `erlang:hd/1` |
 | `tl(S) -> S` | O(1) | `erlang:tl/1` |
 | `length(S) -> N` | O(1) | `erlang:length/1` |
+| `nth(N, S) -> X` | O(log n) | `lists:nth/2` |
+| `update(N, X, S) -> S` | O(log n) | position `N` replaced; raises as `lists:nth/2` |
 | `to_list(S) -> L` | O(n) | the elements in order |
 | `from_list(L) -> S` | O(length(L)) | the elements of `L`; `badarg` as `erlang:length/1` |
 

@@ -3,3 +3,14 @@
 %%   {Export, CaseName, Args, {error, Reason}, "lists.erl:LINE OTP-x.y.z"}.
 %% hd/1 and tl/1 are absent: they raise the BIF's own exception.
 %% Entries are added by the phase that exports each function.
+{nth, n_zero, [0, {skew_list, 1, [{1, a}]}], {error, function_clause}, "lists.erl:298 OTP-27.3.4.20"}.
+{nth, n_negative, [-1, {skew_list, 1, [{1, a}]}], {error, function_clause}, "lists.erl:298 OTP-27.3.4.20"}.
+{nth, n_past_end, [2, {skew_list, 1, [{1, a}]}], {error, function_clause}, "lists.erl:302 OTP-27.3.4.20"}.
+{nth, n_float, [1.0, {skew_list, 1, [{1, a}]}], {error, function_clause}, "lists.erl:297-298 OTP-27.3.4.20"}.
+{nth, n_atom, [one, {skew_list, 1, [{1, a}]}], {error, function_clause}, "lists.erl:297-298 OTP-27.3.4.20"}.
+{nth, empty, [1, {skew_list, 0, []}], {error, function_clause}, "lists.erl:297-298 OTP-27.3.4.20"}.
+{update, n_zero, [0, x, {skew_list, 1, [{1, a}]}], {error, function_clause}, "lists.erl:298 OTP-27.3.4.20"}.
+{update, n_past_end, [2, x, {skew_list, 1, [{1, a}]}], {error, function_clause}, "lists.erl:302 OTP-27.3.4.20"}.
+{update, n_float, [1.0, x, {skew_list, 1, [{1, a}]}], {error, function_clause}, "lists.erl:297-298 OTP-27.3.4.20"}.
+{update, n_atom, [one, x, {skew_list, 1, [{1, a}]}], {error, function_clause}, "lists.erl:297-298 OTP-27.3.4.20"}.
+{update, empty, [1, x, {skew_list, 0, []}], {error, function_clause}, "lists.erl:297-298 OTP-27.3.4.20"}.

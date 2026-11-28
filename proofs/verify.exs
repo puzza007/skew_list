@@ -15,12 +15,14 @@ defmodule Verify do
     {:hd, 1} => [:matches, :raises_like],
     {:tl, 1} => [:matches, :raises_like, :preserves_valid],
     {:length, 1} => [:matches],
+    {:nth, 2} => [:matches, :raises_like],
+    {:update, 3} => [:matches, :raises_like, :preserves_valid],
     {:to_list, 1} => [:matches],
     {:from_list, 1} => [:matches, :raises_like, :preserves_valid]
   }
 
   # Layer 1 files, in load order, then the Layer 2 prelude.
-  @layer1 ~w(Tree Errors SkewList Oracles Ops Correct Sizes Valid)
+  @layer1 ~w(Tree Errors SkewList Oracles Ops Correct Sizes Valid Index)
   @postludes ~w(LawHelpers OracleLinks Refinement Equality)
 
   def main(args) do

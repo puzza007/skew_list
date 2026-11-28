@@ -47,4 +47,77 @@ theorem length_error : ∀ (l : Lynx.Term) (e : Lynx.Exception), Erlang.erlang.�
       cases n <;> simp_all [bind, Except.bind, throw, throwThe, MonadExceptOf.throw]
   | _ => intro e h; simp_all [Erlang.erlang.«length/1», throw, throwThe, MonadExceptOf.throw]
 
+theorem nth_1_link : ∀ (xs : List Lynx.Term) (k : Int), 1 ≤ k →
+    Erlang.lists.«nth_1/2» (.integer k) (encodeList xs) = (List.nthE k xs).mapError encodeError
+  | [], k, _ => by
+    simp [Erlang.lists.«nth_1/2», encodeList, encodeListOnto, List.nthE_nil, Except.mapError, encodeError]
+  | x :: xs, k, hk => by
+    by_cases h1 : k = 1
+    · subst h1; simp [Erlang.lists.«nth_1/2», encodeList, encodeListOnto, List.nthE_one, Except.mapError]
+    · have ih := nth_1_link xs (k - 1) (by omega)
+      simp only [encodeList] at ih
+      rw [Erlang.lists.«nth_1/2».eq_def]
+      simp [encodeList, encodeListOnto, h1, bind, Except.bind, ih, List.nthE_succ k x xs (by omega)]
+
+theorem nth_link (n : Lynx.Term) (xs : List Lynx.Term) :
+    Erlang.lists.«nth/2» n (encodeList xs) = match n with
+      | .integer k => (List.nthE k xs).mapError encodeError
+      | _ => .error (.error (.atom "function_clause")) := by
+  cases xs with
+  | nil =>
+    cases n <;> simp [Erlang.lists.«nth/2», encodeList, encodeListOnto, List.nthE_nil, Except.mapError,
+      encodeError, Lynx.Except.guard, Lynx.Except.tryWith]
+  | cons x xs =>
+    cases n with
+    | integer k =>
+      by_cases h1 : k = 1
+      · subst h1; simp [Erlang.lists.«nth/2», encodeList, encodeListOnto, List.nthE_one, Except.mapError]
+      · by_cases h2 : k > 1
+        · have := nth_1_link (x :: xs) k (by omega)
+          simp only [encodeList, encodeListOnto] at this
+          simp [Erlang.lists.«nth/2», encodeList, encodeListOnto, h1, h2, Lynx.Except.guard,
+            Lynx.Except.tryWith, Erlang.erlang.«and/2»]
+          exact this
+        · simp [Erlang.lists.«nth/2», encodeList, encodeListOnto, h1, h2, Lynx.Except.guard,
+            Lynx.Except.tryWith, Erlang.erlang.«and/2», List.nthE_lt_one k _ (by omega), Except.mapError,
+            encodeError]
+    | _ => simp [Erlang.lists.«nth/2», encodeList, encodeListOnto]
+
+theorem rep_link : ∀ (xs : List Lynx.Term) (k : Int) (x : Lynx.Term), 1 ≤ k → k ≤ xs.length →
+    Erlang.skew_list_laws.«rep/3» (.integer k) x (encodeList xs) = .ok (encodeList (xs.set (k - 1).toNat x))
+  | [], k, _, h1, h2 => by simp at h2; omega
+  | y :: ys, k, x, h1, h2 => by
+    by_cases hk : k = 1
+    · subst hk; simp [Erlang.skew_list_laws.«rep/3», encodeList, encodeListOnto]
+    · have ih := rep_link ys (k - 1) x (by omega) (by simp at h2; omega)
+      simp only [encodeList] at ih
+      have e : (k - 1).toNat = (k - 1 - 1).toNat + 1 := by omega
+      rw [Erlang.skew_list_laws.«rep/3».eq_def, e, List.set_cons_succ]
+      simp only [encodeList, encodeListOnto] at ih ⊢
+      simp [hk, bind, Except.bind, ih]
+
+theorem ref_update_link (n x : Lynx.Term) (xs : List Lynx.Term) :
+    Erlang.skew_list_laws.«ref_update/3» n x (encodeList xs) = match n with
+      | .integer k => ((List.updateE k x xs).map encodeList).mapError encodeError
+      | _ => .error (.error (.atom "function_clause")) := by
+  cases n with
+  | integer k =>
+    simp only [Erlang.skew_list_laws.«ref_update/3», nth_link, List.updateE]
+    have hs := List.nthE_spec k xs
+    cases hn : List.nthE k xs with
+    | error e => simp [Except.mapError, bind, Except.bind, Except.map]
+    | ok v =>
+      rw [hn] at hs
+      have hr : 1 ≤ k ∧ k ≤ xs.length := by
+        by_cases h1 : 1 ≤ k
+        · simp only [h1, if_true] at hs
+          split at hs
+          · rename_i y hy
+            have := (List.getElem?_eq_some_iff.mp hy).1
+            exact ⟨h1, by omega⟩
+          · cases hs
+        · simp [h1] at hs
+      simp [Except.mapError, bind, Except.bind, Except.map, rep_link xs k x hr.1 hr.2]
+  | _ => simp [Erlang.skew_list_laws.«ref_update/3», nth_link, bind, Except.bind]
+
 end SkewProofs

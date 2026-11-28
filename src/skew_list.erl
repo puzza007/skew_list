@@ -12,7 +12,7 @@ order follows `lists`.
 %% empty skew list raises the BIF's own badarg.
 -dialyzer({no_fail_call, [hd/1, tl/1]}).
 
--export([new/0, cons/2, hd/1, tl/1, length/1, to_list/1, from_list/1]).
+-export([new/0, cons/2, hd/1, tl/1, length/1, nth/2, update/3, to_list/1, from_list/1]).
 -export_type([skew_list/0, skew_list/1]).
 
 %% {skew_list, Len, Trees}. Trees is a list of {W, Tree} with sizes of the
@@ -73,6 +73,59 @@ Oracle: `erlang:length/1`.
 """.
 -spec length(skew_list()) -> non_neg_integer().
 length({skew_list, Len, _Trees}) -> Len.
+
+-doc """
+Returns the element at 1-based position `N`. O(min(N, log n)).
+
+Oracle: `lists:nth/2`; raises `function_clause` when `N` is not an integer
+between 1 and `length(S)`.
+""".
+-spec nth(pos_integer(), skew_list(T)) -> T.
+nth(N, {skew_list, Len, Trees}) when is_integer(N), N >= 1, N =< Len ->
+    nth_trees(N - 1, Trees);
+nth(_N, {skew_list, _Len, _Trees}) ->
+    erlang:error(function_clause).
+
+nth_trees(I, [{W, T} | _]) when I < W -> nth_tree(W, I, T);
+nth_trees(I, [{W, _} | Rest]) -> nth_trees(I - W, Rest).
+
+nth_tree(1, 0, X) ->
+    X;
+nth_tree(_W, 0, {X, _L, _R}) ->
+    X;
+nth_tree(W, I, {_X, L, R}) ->
+    Half = W div 2,
+    case I =< Half of
+        true -> nth_tree(Half, I - 1, L);
+        false -> nth_tree(Half, I - 1 - Half, R)
+    end.
+
+-doc """
+Returns `S` with the element at 1-based position `N` replaced by `X`.
+O(min(N, log n)).
+
+Raises `function_clause` when `N` is not an integer between 1 and
+`length(S)`, as `nth/2` does.
+""".
+-spec update(pos_integer(), T, skew_list(T)) -> skew_list(T).
+update(N, X, {skew_list, Len, Trees}) when is_integer(N), N >= 1, N =< Len ->
+    {skew_list, Len, update_trees(N - 1, X, Trees)};
+update(_N, _X, {skew_list, _Len, _Trees}) ->
+    erlang:error(function_clause).
+
+update_trees(I, X, [{W, T} | Rest]) when I < W -> [{W, update_tree(W, I, X, T)} | Rest];
+update_trees(I, X, [{W, T} | Rest]) -> [{W, T} | update_trees(I - W, X, Rest)].
+
+update_tree(1, 0, X, _Y) ->
+    X;
+update_tree(_W, 0, X, {_Y, L, R}) ->
+    {X, L, R};
+update_tree(W, I, X, {Y, L, R}) ->
+    Half = W div 2,
+    case I =< Half of
+        true -> {Y, update_tree(Half, I - 1, X, L), R};
+        false -> {Y, L, update_tree(Half, I - 1 - Half, X, R)}
+    end.
 
 -doc """
 Returns the elements as a plain list, in order. O(n).

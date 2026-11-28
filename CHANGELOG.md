@@ -13,3 +13,6 @@ exception value that changed on a pin bump.
 - `cons/2`, `hd/1`, `tl/1`, `length/1`, `to_list/1`, `from_list/1`, with 16
   verified laws, including `equal_iff_elements_equal` (`=:=` on skew lists
   is element-wise `=:=`).
+- `nth/2` and `update/3` (O(log n)), with 6 verified laws. Out-of-range or
+  non-integer positions raise `function_clause`, as `lists:nth/2` does on
+  OTP 27.3.4.20.

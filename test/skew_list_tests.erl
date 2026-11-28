@@ -43,7 +43,9 @@ non_skew_input_test_() ->
         ?_assertError(function_clause, skew_list:hd([a])),
         ?_assertError(function_clause, skew_list:tl([a])),
         ?_assertError(function_clause, skew_list:length([a])),
-        ?_assertError(function_clause, skew_list:to_list([a]))
+        ?_assertError(function_clause, skew_list:to_list([a])),
+        ?_assertError(function_clause, skew_list:nth(1, [a])),
+        ?_assertError(function_clause, skew_list:update(1, x, [a]))
     ].
 
 %% CUJ 2: older versions stay valid.
@@ -79,4 +81,14 @@ frozen() ->
     Entries.
 
 %% The plain-list call each export mirrors; extended as exports are added.
+oracle(nth, [N, S]) -> lists:nth(N, skew_list:to_list(S));
+oracle(update, [N, X, S]) -> skew_list_laws:ref_update(N, X, skew_list:to_list(S));
 oracle(Export, _Args) -> error({no_oracle, Export}).
+
+nth_update_test() ->
+    L = lists:seq(1, 100),
+    S = skew_list:from_list(L),
+    ?assertEqual(L, [skew_list:nth(I, S) || I <- L]),
+    S2 = skew_list:update(50, x, S),
+    ?assertEqual(lists:sublist(L, 49) ++ [x | lists:nthtail(50, L)], skew_list:to_list(S2)),
+    ?assertEqual(50, skew_list:nth(50, S)).

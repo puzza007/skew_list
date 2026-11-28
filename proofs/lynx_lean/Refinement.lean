@@ -146,4 +146,169 @@ theorem from_list_refines (xs : List Lynx.Term) :
   simp only [Erlang.skew_list.«from_list/1», bind, Except.bind, hlen, hrev, new_refines, hfr]
   simp [SkewList.fromList, List.foldl_reverse]
 
+/-! ### nth -/
+
+theorem nth_tree_encode : ∀ (t : Tree Lynx.Term) (w i : Nat) (y : Lynx.Term), t.Shaped w → i < w →
+    Tree.nthTree w i t = some y →
+    Erlang.skew_list.«nth_tree/3» (.integer w) (.integer i) (encodeTree t) = .ok y
+  | .leaf x, w, i, y, h, hi, hy => by
+    rw [Tree.shaped_leaf] at h; subst h
+    have : i = 0 := by omega
+    subst this
+    simp [Tree.nthTree] at hy; subst hy
+    simp [Erlang.skew_list.«nth_tree/3», encodeTree]
+  | .node x l r, w, 0, y, h, _, hy => by
+    rw [Tree.shaped_node] at h
+    simp [Tree.nthTree] at hy; subst hy
+    have hw : (w : Int) ≠ 1 := by omega
+    rw [Erlang.skew_list.«nth_tree/3».eq_def]
+    simp [encodeTree, hw]
+  | .node x l r, w, j + 1, y, h, hi, hy => by
+    have h' := h
+    rw [Tree.shaped_node] at h'
+    obtain ⟨h3, hodd, hl, hr⟩ := h'
+    have hdiv := natCast_div2 w
+    rw [Erlang.skew_list.«nth_tree/3».eq_def]
+    simp only [encodeTree]
+    · rw [Erlang.erlang.«div/2_nonneg» _ _ (by omega) (by decide), hdiv]
+      simp only [Tree.nthTree] at hy
+      by_cases hc : j < w / 2
+      · rw [if_pos hc] at hy
+        have := nth_tree_encode l (w / 2) j y hl hc hy
+        have c1 : ((j + 1 : Nat) : Int) ≤ ((w / 2 : Nat) : Int) := by omega
+        simp only [bind, Except.bind, Erlang.erlang.«=</2_integers», if_pos c1, Erlang.erlang.«-/2_integers»]
+        rw [show ((j + 1 : Nat) : Int) - 1 = (j : Int) by omega]
+        exact this
+      · rw [if_neg hc] at hy
+        have := nth_tree_encode r (w / 2) (j - w / 2) y hr (by omega) hy
+        have c1 : ¬ ((j + 1 : Nat) : Int) ≤ ((w / 2 : Nat) : Int) := by omega
+        simp only [bind, Except.bind, Erlang.erlang.«=</2_integers», if_neg c1, Erlang.erlang.«-/2_integers»]
+        rw [show ((j + 1 : Nat) : Int) - 1 - ((w / 2 : Nat) : Int) = ((j - w / 2 : Nat) : Int) by omega]
+        exact this
+
+theorem nth_trees_encode : ∀ (ts : List (Nat × Tree Lynx.Term)) (i : Nat) (y : Lynx.Term),
+    (∀ p ∈ ts, p.2.Shaped p.1) → SkewList.nthTrees i ts = some y →
+    Erlang.skew_list.«nth_trees/2» (.integer i) (encodeSpine ts) = .ok y
+  | [], _, _, _, hy => by simp [SkewList.nthTrees] at hy
+  | (w, t) :: rest, i, y, hs, hy => by
+    have ht : t.Shaped w := hs (w, t) (by simp)
+    simp only [SkewList.nthTrees] at hy
+    by_cases hc : i < w
+    · rw [if_pos hc] at hy
+      have := nth_tree_encode t w i y ht hc hy
+      simp [Erlang.skew_list.«nth_trees/2», encodeSpine, Lynx.Except.guard, Lynx.Except.tryWith,
+        show (i : Int) < w by omega, this]
+    · rw [if_neg hc] at hy
+      have ih := nth_trees_encode rest (i - w) y (fun p hp => hs p (by simp [hp])) hy
+      have e : (i : Int) - w = ((i - w : Nat) : Int) := by omega
+      simp [Erlang.skew_list.«nth_trees/2», encodeSpine, Lynx.Except.guard, Lynx.Except.tryWith,
+        show ¬ (i : Int) < w by omega, bind, Except.bind, e, ih]
+
+theorem nth_refines (n : Lynx.Term) (m : SkewList Lynx.Term) (hv : m.Valid) :
+    Erlang.skew_list.«nth/2» n (encode m) = match n with
+      | .integer k => (m.nth k).mapError encodeError
+      | _ => .error (.error (.atom "function_clause")) := by
+  cases n with
+  | integer k =>
+    by_cases hr : 1 ≤ k ∧ k ≤ m.len
+    · have hlen := SkewList.length_correct hv
+      have hi : (k - 1).toNat < (m.trees.flatMap (fun p => p.2.toList)).length := by
+        simp only [SkewList.toList] at hlen; omega
+      obtain ⟨y, hy⟩ : ∃ y, SkewList.nthTrees (k - 1).toNat m.trees = some y := by
+        rw [SkewList.nthTrees_eq _ _ hv.1, List.getElem?_eq_getElem hi]; exact ⟨_, rfl⟩
+      have := nth_trees_encode m.trees (k - 1).toNat y hv.1 hy
+      have e : k - 1 = (((k - 1).toNat : Nat) : Int) := by omega
+      have hy' : SkewList.nthTrees (k.toNat - 1) m.trees = some y := by
+        rw [show k.toNat - 1 = (k - 1).toNat by omega]; exact hy
+      simp [Erlang.skew_list.«nth/2», encode, Lynx.Except.guard, Lynx.Except.tryWith, Erlang.erlang.«and/2»,
+        hr.1, hr.2, bind, Except.bind, SkewList.nth, hy', Except.mapError]
+      rw [e]; exact this
+    · by_cases h1 : 1 ≤ k
+      · have h2 : ¬ k ≤ m.len := fun h => hr ⟨h1, h⟩
+        simp [Erlang.skew_list.«nth/2», encode, Lynx.Except.guard, Lynx.Except.tryWith, Erlang.erlang.«and/2»,
+          h1, h2, SkewList.nth, Except.mapError, encodeError]
+      · by_cases h2 : k ≤ m.len <;>
+        simp [Erlang.skew_list.«nth/2», encode, Lynx.Except.guard, Lynx.Except.tryWith, Erlang.erlang.«and/2»,
+          h1, h2, SkewList.nth, Except.mapError, encodeError]
+  | _ => simp [Erlang.skew_list.«nth/2», encode]
+
+/-! ### update -/
+
+theorem update_tree_encode : ∀ (t : Tree Lynx.Term) (w i : Nat) (x : Lynx.Term), t.Shaped w → i < w →
+    Erlang.skew_list.«update_tree/4» (.integer w) (.integer i) x (encodeTree t) =
+      .ok (encodeTree (Tree.updateTree w i x t))
+  | .leaf y, w, i, x, h, hi => by
+    rw [Tree.shaped_leaf] at h; subst h
+    have : i = 0 := by omega
+    subst this
+    simp [Erlang.skew_list.«update_tree/4», encodeTree, Tree.updateTree]
+  | .node y l r, w, 0, x, h, _ => by
+    rw [Tree.shaped_node] at h
+    have hw : (w : Int) ≠ 1 := by omega
+    rw [Erlang.skew_list.«update_tree/4».eq_def]
+    simp [encodeTree, hw, Tree.updateTree]
+  | .node y l r, w, j + 1, x, h, hi => by
+    have h' := h
+    rw [Tree.shaped_node] at h'
+    obtain ⟨h3, hodd, hl, hr⟩ := h'
+    have hdiv := natCast_div2 w
+    rw [Erlang.skew_list.«update_tree/4».eq_def]
+    simp only [encodeTree]
+    rw [Erlang.erlang.«div/2_nonneg» _ _ (by omega) (by decide), hdiv]
+    by_cases hc : j < w / 2
+    · have := update_tree_encode l (w / 2) j x hl hc
+      have c1 : ((j + 1 : Nat) : Int) ≤ ((w / 2 : Nat) : Int) := by omega
+      simp only [bind, Except.bind, Erlang.erlang.«=</2_integers», if_pos c1, Erlang.erlang.«-/2_integers»]
+      rw [show ((j + 1 : Nat) : Int) - 1 = (j : Int) by omega, this]
+      simp [Tree.updateTree, hc, encodeTree]
+    · have := update_tree_encode r (w / 2) (j - w / 2) x hr (by omega)
+      have c1 : ¬ ((j + 1 : Nat) : Int) ≤ ((w / 2 : Nat) : Int) := by omega
+      simp only [bind, Except.bind, Erlang.erlang.«=</2_integers», if_neg c1, Erlang.erlang.«-/2_integers»]
+      rw [show ((j + 1 : Nat) : Int) - 1 - ((w / 2 : Nat) : Int) = ((j - w / 2 : Nat) : Int) by omega, this]
+      simp [Tree.updateTree, hc, encodeTree]
+
+theorem update_trees_encode : ∀ (ts : List (Nat × Tree Lynx.Term)) (i : Nat) (x : Lynx.Term),
+    (∀ p ∈ ts, p.2.Shaped p.1) → i < (ts.map Prod.fst).sum →
+    Erlang.skew_list.«update_trees/3» (.integer i) x (encodeSpine ts) =
+      .ok (encodeSpine (SkewList.updateTrees i x ts))
+  | [], _, _, _, hi => by simp at hi
+  | (w, t) :: rest, i, x, hs, hi => by
+    have ht : t.Shaped w := hs (w, t) (by simp)
+    by_cases hc : i < w
+    · have := update_tree_encode t w i x ht hc
+      simp [Erlang.skew_list.«update_trees/3», encodeSpine, Lynx.Except.guard, Lynx.Except.tryWith,
+        show (i : Int) < w by omega, this, bind, Except.bind, SkewList.updateTrees, hc]
+    · simp at hi
+      have ih := update_trees_encode rest (i - w) x (fun p hp => hs p (by simp [hp])) (by omega)
+      have e : (i : Int) - w = ((i - w : Nat) : Int) := by omega
+      simp [Erlang.skew_list.«update_trees/3», encodeSpine, Lynx.Except.guard, Lynx.Except.tryWith,
+        show ¬ (i : Int) < w by omega, bind, Except.bind, e, ih, SkewList.updateTrees, hc]
+
+theorem update_refines (n x : Lynx.Term) (m : SkewList Lynx.Term) (hv : m.Valid) :
+    Erlang.skew_list.«update/3» n x (encode m) = match n with
+      | .integer k => ((m.update k x).map encode).mapError encodeError
+      | _ => .error (.error (.atom "function_clause")) := by
+  cases n with
+  | integer k =>
+    by_cases hr : 1 ≤ k ∧ k ≤ m.len
+    · have hsum : (k - 1).toNat < (m.trees.map Prod.fst).sum := by have := hv.2.2; omega
+      have := update_trees_encode m.trees (k - 1).toNat x hv.1 hsum
+      have e : k - 1 = (((k - 1).toNat : Nat) : Int) := by omega
+      have hu : m.update k x = .ok ⟨m.len, SkewList.updateTrees (k - 1).toNat x m.trees⟩ := by
+        simp [SkewList.update, hr.1, hr.2]
+      show Erlang.skew_list.«update/3» (.integer k) x (encode m) = ((m.update k x).map encode).mapError encodeError
+      rw [hu]
+      simp [Erlang.skew_list.«update/3», encode, Lynx.Except.guard, Lynx.Except.tryWith, Erlang.erlang.«and/2»,
+        hr.1, hr.2, bind, Except.bind, Except.map, Except.mapError]
+      rw [e, this]
+      simp [encode]
+    · by_cases h1 : 1 ≤ k
+      · have h2 : ¬ k ≤ m.len := fun h => hr ⟨h1, h⟩
+        simp [Erlang.skew_list.«update/3», encode, Lynx.Except.guard, Lynx.Except.tryWith, Erlang.erlang.«and/2»,
+          h1, h2, SkewList.update, Except.map, Except.mapError, encodeError]
+      · by_cases h2 : k ≤ m.len <;>
+        simp [Erlang.skew_list.«update/3», encode, Lynx.Except.guard, Lynx.Except.tryWith, Erlang.erlang.«and/2»,
+          h1, h2, SkewList.update, Except.map, Except.mapError, encodeError]
+  | _ => simp [Erlang.skew_list.«update/3», encode]
+
 end SkewProofs
