@@ -93,3 +93,10 @@ prop_update_raises_like_ref_update() ->
 prop_update_preserves_valid() ->
     ?FORALL({N, X, S}, {pos(), elem(), skew()}, law(update_preserves_valid, [N, X, S])).
 prop_obs_nth_1_is_hd() -> ?FORALL(S, skew(), law(obs_nth_1_is_hd, [S])).
+
+prop_nthtail_matches_lists() ->
+    ?FORALL({N, S}, {pos(), skew()}, law(nthtail_matches_lists, [N, S])).
+prop_nthtail_raises_like_lists() ->
+    ?FORALL({N, S}, {pos(), skew()}, pinned_law(nthtail_raises_like_lists, [N, S])).
+prop_nthtail_preserves_valid() ->
+    ?FORALL({N, S}, {pos(), skew()}, law(nthtail_preserves_valid, [N, S])).

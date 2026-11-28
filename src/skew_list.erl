@@ -12,7 +12,7 @@ order follows `lists`.
 %% empty skew list raises the BIF's own badarg.
 -dialyzer({no_fail_call, [hd/1, tl/1]}).
 
--export([new/0, cons/2, hd/1, tl/1, length/1, nth/2, update/3, to_list/1, from_list/1]).
+-export([new/0, cons/2, hd/1, tl/1, length/1, nth/2, update/3, nthtail/2, to_list/1, from_list/1]).
 -export_type([skew_list/0, skew_list/1]).
 
 %% {skew_list, Len, Trees}. Trees is a list of {W, Tree} with sizes of the
@@ -125,6 +125,35 @@ update_tree(W, I, X, {Y, L, R}) ->
     case I =< Half of
         true -> {Y, update_tree(Half, I - 1, X, L), R};
         false -> {Y, L, update_tree(Half, I - 1 - Half, X, R)}
+    end.
+
+-doc """
+Returns `S` without its first `N` elements. O(log n).
+
+Oracle: `lists:nthtail/2`. `nthtail(0, S)` returns `S`; raises
+`function_clause` when `N` is not an integer between 0 and `length(S)`.
+""".
+-spec nthtail(non_neg_integer(), skew_list(T)) -> skew_list(T).
+nthtail(0, S = {skew_list, _Len, _Trees}) ->
+    S;
+nthtail(N, {skew_list, Len, Trees}) when is_integer(N), N >= 1, N =< Len ->
+    {skew_list, Len - N, drop_trees(N, Trees)};
+nthtail(_N, {skew_list, _Len, _Trees}) ->
+    erlang:error(function_clause).
+
+%% Skips whole trees, then splits one tree along the path to the new first
+%% element. The result is what K calls of tl/1 would give, so it stays canonical.
+drop_trees(0, Trees) -> Trees;
+drop_trees(K, [{W, _T} | Rest]) when K >= W -> drop_trees(K - W, Rest);
+drop_trees(K, [{W, T} | Rest]) -> drop_tree(W, K, T, Rest).
+
+drop_tree(W, 0, T, Rest) ->
+    [{W, T} | Rest];
+drop_tree(W, K, {_X, L, R}, Rest) ->
+    Half = W div 2,
+    case K - 1 >= Half of
+        true -> drop_tree(Half, K - 1 - Half, R, Rest);
+        false -> drop_tree(Half, K - 1, L, [{Half, R} | Rest])
     end.
 
 -doc """

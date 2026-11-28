@@ -14,3 +14,8 @@
 {update, n_float, [1.0, x, {skew_list, 1, [{1, a}]}], {error, function_clause}, "lists.erl:297-298 OTP-27.3.4.20"}.
 {update, n_atom, [one, x, {skew_list, 1, [{1, a}]}], {error, function_clause}, "lists.erl:297-298 OTP-27.3.4.20"}.
 {update, empty, [1, x, {skew_list, 0, []}], {error, function_clause}, "lists.erl:297-298 OTP-27.3.4.20"}.
+{nthtail, n_negative, [-1, {skew_list, 1, [{1, a}]}], {error, function_clause}, "lists.erl:331 OTP-27.3.4.20"}.
+{nthtail, n_past_end, [2, {skew_list, 1, [{1, a}]}], {error, function_clause}, "lists.erl:335 OTP-27.3.4.20"}.
+{nthtail, n_float, [1.0, {skew_list, 1, [{1, a}]}], {error, function_clause}, "lists.erl:328-331 OTP-27.3.4.20"}.
+{nthtail, n_atom, [one, {skew_list, 1, [{1, a}]}], {error, function_clause}, "lists.erl:328-331 OTP-27.3.4.20"}.
+{nthtail, empty_one, [1, {skew_list, 0, []}], {error, function_clause}, "lists.erl:328-331 OTP-27.3.4.20"}.

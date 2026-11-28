@@ -45,7 +45,8 @@ non_skew_input_test_() ->
         ?_assertError(function_clause, skew_list:length([a])),
         ?_assertError(function_clause, skew_list:to_list([a])),
         ?_assertError(function_clause, skew_list:nth(1, [a])),
-        ?_assertError(function_clause, skew_list:update(1, x, [a]))
+        ?_assertError(function_clause, skew_list:update(1, x, [a])),
+        ?_assertError(function_clause, skew_list:nthtail(1, [a]))
     ].
 
 %% CUJ 2: older versions stay valid.
@@ -82,6 +83,7 @@ frozen() ->
 
 %% The plain-list call each export mirrors; extended as exports are added.
 oracle(nth, [N, S]) -> lists:nth(N, skew_list:to_list(S));
+oracle(nthtail, [N, S]) -> lists:nthtail(N, skew_list:to_list(S));
 oracle(update, [N, X, S]) -> skew_list_laws:ref_update(N, X, skew_list:to_list(S));
 oracle(Export, _Args) -> error({no_oracle, Export}).
 
@@ -92,3 +94,10 @@ nth_update_test() ->
     S2 = skew_list:update(50, x, S),
     ?assertEqual(lists:sublist(L, 49) ++ [x | lists:nthtail(50, L)], skew_list:to_list(S2)),
     ?assertEqual(50, skew_list:nth(50, S)).
+
+%% nthtail(K, S) is what K calls of tl/1 give, including its exact shape.
+nthtail_is_repeated_tl_test() ->
+    S = skew_list:from_list(lists:seq(1, 40)),
+    Tl = fun(K) -> lists:foldl(fun(_, Acc) -> skew_list:tl(Acc) end, S, lists:seq(1, K)) end,
+    [?assertEqual(Tl(K), skew_list:nthtail(K, S)) || K <- lists:seq(0, 40)],
+    ?assertEqual(S, skew_list:nthtail(0, S)).

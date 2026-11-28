@@ -51,6 +51,13 @@ laws and functions up by the same name and arity.
     update_raises_like_ref_update_ensures/3,
     update_preserves_valid_requires/3,
     update_preserves_valid_ensures/3,
+    nthtail_matches_lists_requires/2,
+    nthtail_matches_lists_ensures/2,
+    nthtail_raises_like_lists_requires/2,
+    nthtail_raises_like_lists_ensures/2,
+    nthtail_preserves_valid_requires/2,
+    nthtail_preserves_valid_ensures/2,
+    valid_in_range0/2,
     obs_nth_1_is_hd_requires/1,
     obs_nth_1_is_hd_ensures/1,
     is_valid/1,
@@ -519,6 +526,73 @@ exact Erlang.erlang.«=:=/2_self» _
 """
 ).
 
+-law(#{
+    name => {nthtail_matches_lists, [n, s]},
+    requires => nthtail_matches_lists_requires,
+    ensures => nthtail_matches_lists_ensures
+}).
+-proof(
+    ~"""
+simp only [«nthtail_matches_lists_requires/2»] at requires
+obtain ⟨k, m, rfl, hv, rfl, h0, h1⟩ := SkewProofs.valid_in_range0_sound _ _ requires
+obtain ⟨m', hm', hv', _⟩ := SkewModel.SkewList.nthtail_spec hv h0 h1
+have hc := SkewModel.SkewList.nthtail_correct hv k
+rw [hm'] at hc
+simp only [Except.map] at hc
+simp only [«nthtail_matches_lists_ensures/2», SkewProofs.nthtail_refines _ _ hv, hm', Except.map,
+  Except.mapError, bind, Except.bind, SkewProofs.elements_encode _ hv'.1, SkewProofs.elements_encode _ hv.1,
+  SkewProofs.nthtail_link, ← hc]
+exact Erlang.erlang.«=:=/2_self» _
+"""
+).
+
+-law(#{
+    name => {nthtail_raises_like_lists, [n, s]},
+    requires => nthtail_raises_like_lists_requires,
+    ensures => nthtail_raises_like_lists_ensures
+}).
+-proof(
+    ~"""
+simp only [«nthtail_raises_like_lists_requires/2»] at requires
+obtain ⟨m, hv, rfl⟩ := SkewProofs.is_valid_sound _ requires
+cases n with
+| integer k =>
+  have hc := SkewModel.SkewList.nthtail_correct hv k
+  simp only [«nthtail_raises_like_lists_ensures/2», SkewProofs.nthtail_refines _ _ hv, bind, Except.bind,
+    SkewProofs.elements_encode _ hv.1, SkewProofs.nthtail_link]
+  cases hu : m.nthtail k with
+  | ok m' =>
+    have hv' := SkewModel.SkewList.nthtail_valid hv hu
+    rw [hu] at hc
+    simp only [Except.map] at hc
+    simp [← hc, Except.map, Except.mapError, Lynx.Except.tryWith, SkewProofs.elements_encode _ hv'.1, bind,
+      Except.bind]
+  | error e =>
+    rw [hu] at hc
+    simp only [Except.map] at hc
+    cases e <;> simp [← hc, Except.map, Except.mapError, Lynx.Except.tryWith, SkewProofs.encodeError]
+| _ =>
+  simp [«nthtail_raises_like_lists_ensures/2», SkewProofs.nthtail_refines _ _ hv, bind, Except.bind,
+    SkewProofs.elements_encode _ hv.1, SkewProofs.nthtail_link, Lynx.Except.tryWith]
+"""
+).
+
+-law(#{
+    name => {nthtail_preserves_valid, [n, s]},
+    requires => nthtail_preserves_valid_requires,
+    ensures => nthtail_preserves_valid_ensures
+}).
+-proof(
+    ~"""
+simp only [«nthtail_preserves_valid_requires/2»] at requires
+obtain ⟨k, m, rfl, hv, rfl, h0, h1⟩ := SkewProofs.valid_in_range0_sound _ _ requires
+obtain ⟨m', hm', hv', _⟩ := SkewModel.SkewList.nthtail_spec hv h0 h1
+simp only [«nthtail_preserves_valid_ensures/2», SkewProofs.nthtail_refines _ _ hv, hm', Except.map,
+  Except.mapError, bind, Except.bind]
+exact SkewProofs.is_valid_encode _ hv'
+"""
+).
+
 %% Predicates
 
 new_matches_list_ensures() -> elements(skew_list:new()) =:= [].
@@ -641,6 +715,26 @@ update_preserves_valid_ensures(N, X, S) -> is_valid(skew_list:update(N, X, S)).
 obs_nth_1_is_hd_requires(S) -> is_valid(S) andalso skew_list:length(S) > 0.
 obs_nth_1_is_hd_ensures(S) -> skew_list:nth(1, S) =:= skew_list:hd(S).
 
+nthtail_matches_lists_requires(N, S) -> valid_in_range0(N, S).
+nthtail_matches_lists_ensures(N, S) ->
+    elements(skew_list:nthtail(N, S)) =:= lists:nthtail(N, elements(S)).
+
+nthtail_raises_like_lists_requires(_N, S) -> is_valid(S).
+nthtail_raises_like_lists_ensures(N, S) ->
+    (try skew_list:nthtail(N, S) of
+        V -> {ok, elements(V)}
+    catch
+        C:R -> {C, R}
+    end) =:=
+        (try lists:nthtail(N, elements(S)) of
+            V -> {ok, V}
+        catch
+            C:R -> {C, R}
+        end).
+
+nthtail_preserves_valid_requires(N, S) -> valid_in_range0(N, S).
+nthtail_preserves_valid_ensures(N, S) -> is_valid(skew_list:nthtail(N, S)).
+
 %% Trusted helpers. A maintainer reviews these before laws use them.
 
 -doc "The elements of a skew list in order: the reference every results law compares against.".
@@ -709,3 +803,7 @@ ref_update(N, X, L) ->
 
 rep(1, X, [_ | T]) -> [X | T];
 rep(N, X, [H | T]) -> [H | rep(N - 1, X, T)].
+
+-doc "Valid skew list with an integer count between 0 and its length.".
+valid_in_range0(N, S) ->
+    is_valid(S) andalso is_integer(N) andalso N >= 0 andalso N =< skew_list:length(S).

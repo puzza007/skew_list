@@ -35,6 +35,9 @@ order". It lives in `src/skew_list_laws.erl` and is reviewed like
 | `update_raises_like_ref_update` | valid `S`, any `N`: `update` and `ref_update` return or raise alike | as above | 3 | | verified |
 | `update_preserves_valid` | valid `S`, `N` in range: `is_valid(update(N, X, S))` | `update_valid` | 3 | | verified |
 | `obs_nth_1_is_hd` | valid non-empty `S`: `nth(1, S) =:= hd(S)` | `nth_correct`, `hd_correct` | 3 | | verified |
+| `nthtail_matches_lists` | valid `S`, integer `0 =< N =< length(S)`: `elements(nthtail(N, S)) =:= lists:nthtail(N, elements(S))` | `nthtail_refines`, `nthtail_correct`, `nthtail_link` | 4 | | verified |
+| `nthtail_raises_like_lists` | valid `S`, any `N`: `nthtail` and `lists:nthtail` return or raise alike | as above | 4 | | verified |
+| `nthtail_preserves_valid` | valid `S`, `N` in range: `is_valid(nthtail(N, S))` | `nthtail_valid` (via `dropTrees_eq`: dropping equals `N` calls of `tl`) | 4 | | verified |
 
 `ref_update/3` (trusted) first evaluates `lists:nth(N, L)`, then replaces
 position `N` by direct recursion, so its only OTP dependency is `lists:nth/2`.

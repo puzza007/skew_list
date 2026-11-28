@@ -311,4 +311,90 @@ theorem update_refines (n x : Lynx.Term) (m : SkewList Lynx.Term) (hv : m.Valid)
           h1, h2, SkewList.update, Except.map, Except.mapError, encodeError]
   | _ => simp [Erlang.skew_list.«update/3», encode]
 
+/-! ### nthtail -/
+
+theorem drop_tree_encode : ∀ (t : Tree Lynx.Term) (w k : Nat) (rest : List (Nat × Tree Lynx.Term)),
+    t.Shaped w → k < w →
+    Erlang.skew_list.«drop_tree/4» (.integer w) (.integer k) (encodeTree t) (encodeSpine rest) =
+      .ok (encodeSpine (SkewList.dropTree w k t rest))
+  | t, w, 0, rest, _, _ => by
+    simp [Erlang.skew_list.«drop_tree/4», SkewList.dropTree, encodeSpine]
+  | .leaf _, w, _ + 1, rest, h, hk => by rw [Tree.shaped_leaf] at h; omega
+  | .node x l r, w, j + 1, rest, h, hk => by
+    have h' := h
+    rw [Tree.shaped_node] at h'
+    obtain ⟨h3, hodd, hl, hr⟩ := h'
+    have hdiv := natCast_div2 w
+    rw [Erlang.skew_list.«drop_tree/4».eq_def]
+    simp only [encodeTree]
+    rw [Erlang.erlang.«div/2_nonneg» _ _ (by omega) (by decide), hdiv]
+    have hm : ((j + 1 : Nat) : Int) - 1 = (j : Int) := by omega
+    simp only [bind, Except.bind, Erlang.erlang.«-/2_integers», hm, Erlang.erlang.«>=/2_integers»]
+    simp only [SkewList.dropTree]
+    by_cases hc : w / 2 ≤ j
+    · rw [if_pos (show ((w / 2 : Nat) : Int) ≤ (j : Int) by omega), if_pos hc]
+      rw [show (j : Int) - ((w / 2 : Nat) : Int) = ((j - w / 2 : Nat) : Int) by omega]
+      exact drop_tree_encode r (w / 2) (j - w / 2) rest hr (by omega)
+    · rw [if_neg (show ¬ ((w / 2 : Nat) : Int) ≤ (j : Int) by omega), if_neg hc]
+      have := drop_tree_encode l (w / 2) j ((w / 2, r) :: rest) hl (by omega)
+      simp only [encodeSpine] at this
+      exact this
+
+theorem drop_trees_encode : ∀ (k : Nat) (ts : List (Nat × Tree Lynx.Term)),
+    (∀ p ∈ ts, p.2.Shaped p.1) → k ≤ (ts.map Prod.fst).sum →
+    Erlang.skew_list.«drop_trees/2» (.integer k) (encodeSpine ts) = .ok (encodeSpine (SkewList.dropTrees k ts))
+  | 0, ts, _, _ => by cases ts <;> simp [Erlang.skew_list.«drop_trees/2», SkewList.dropTrees]
+  | k + 1, [], _, hk => by simp at hk
+  | k + 1, (w, t) :: rest, hs, hk => by
+    have ht : t.Shaped w := hs (w, t) (by simp)
+    simp only [SkewList.dropTrees]
+    by_cases hc : w ≤ k + 1
+    · rw [if_pos hc]
+      simp at hk
+      have ih := drop_trees_encode (k + 1 - w) rest (fun p hp => hs p (by simp [hp])) (by omega)
+      have e : ((k + 1 : Nat) : Int) - w = ((k + 1 - w : Nat) : Int) := by omega
+      rw [Erlang.skew_list.«drop_trees/2».eq_def]
+      simp only [encodeSpine, Erlang.erlang.«>=/2_integers», Erlang.erlang.«-/2_integers»]
+      rw [if_pos (show (w : Int) ≤ ((k + 1 : Nat) : Int) by omega)]
+      simp only [Lynx.Except.guard_ok, Lynx.Term.true, bind, Except.bind, e, ih]
+    · rw [if_neg hc]
+      have := drop_tree_encode t w (k + 1) rest ht (by omega)
+      rw [Erlang.skew_list.«drop_trees/2».eq_def]
+      simp only [encodeSpine, Erlang.erlang.«>=/2_integers»]
+      rw [if_neg (show ¬ (w : Int) ≤ ((k + 1 : Nat) : Int) by omega)]
+      simp only [Lynx.Except.guard_ok, Lynx.Term.false]
+      exact this
+
+theorem nthtail_refines (n : Lynx.Term) (m : SkewList Lynx.Term) (hv : m.Valid) :
+    Erlang.skew_list.«nthtail/2» n (encode m) = match n with
+      | .integer k => ((m.nthtail k).map encode).mapError encodeError
+      | _ => .error (.error (.atom "function_clause")) := by
+  cases n with
+  | integer k =>
+    show _ = ((m.nthtail k).map encode).mapError encodeError
+    by_cases hz : k = 0
+    · subst hz; simp [Erlang.skew_list.«nthtail/2», encode, SkewList.nthtail, Except.map, Except.mapError]
+    · by_cases hr : 1 ≤ k ∧ k ≤ m.len
+      · have hd := drop_trees_encode k.toNat m.trees hv.1 (by have := hv.2.2; omega)
+        have e : k = ((k.toNat : Nat) : Int) := by omega
+        have hnt : m.nthtail k = .ok ⟨m.len - k.toNat, SkewList.dropTrees k.toNat m.trees⟩ := by
+          simp [SkewList.nthtail, hz, hr.1, hr.2]
+        rw [hnt]
+        simp [Erlang.skew_list.«nthtail/2», encode, Lynx.Except.guard, Lynx.Except.tryWith,
+          Erlang.erlang.«and/2», hz, hr.1, hr.2, bind, Except.bind, Except.map, Except.mapError]
+        rw [e, hd]
+        simp only [encode]
+        simp
+        have hm : max k 0 = k := Int.max_eq_left (by omega)
+        rw [hm]
+        exact ⟨by omega, rfl⟩
+      · have hnt : m.nthtail k = .error .functionClause := by
+          simp only [SkewList.nthtail]; rw [if_neg hz, if_neg hr]
+        rw [hnt]
+        by_cases h1 : 1 ≤ k <;> by_cases h2 : k ≤ m.len
+        · exact absurd ⟨h1, h2⟩ hr
+        all_goals simp [Erlang.skew_list.«nthtail/2», encode, Lynx.Except.guard, Lynx.Except.tryWith,
+            Erlang.erlang.«and/2», Except.map, Except.mapError, encodeError, hz, h1, h2]
+  | _ => simp [Erlang.skew_list.«nthtail/2», encode]
+
 end SkewProofs

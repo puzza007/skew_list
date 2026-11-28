@@ -16,3 +16,5 @@ exception value that changed on a pin bump.
 - `nth/2` and `update/3` (O(log n)), with 6 verified laws. Out-of-range or
   non-integer positions raise `function_clause`, as `lists:nth/2` does on
   OTP 27.3.4.20.
+- `nthtail/2` (O(log n)), with 3 verified laws. Its result is exactly what
+  `N` calls of `tl/1` give, so it is canonical.
