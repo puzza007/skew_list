@@ -6,6 +6,7 @@ A persistent sequence with O(1) worst-case `cons`, `hd` and `tl`, and
 O(log n) `nth`, `update` and `nthtail`. Positions are 1-based and argument
 order follows `lists`. On skew lists, each function returns or raises what
 the `lists` or `erlang` function its docs name does, on the pinned OTP release.
+Requires Erlang/OTP 27 or later.
 
 ## Examples
 

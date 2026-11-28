@@ -1,6 +1,6 @@
 {application, skew_list, [
     {description, "Okasaki skew binary random-access list with verified lists-compatible laws"},
-    {vsn, "1.0.0"},
+    {vsn, "1.0.1"},
     {registered, []},
     {applications, [kernel, stdlib]},
     {env, []},

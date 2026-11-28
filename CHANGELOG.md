@@ -7,6 +7,18 @@ exception value that changed on a pin bump.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-11-29
+
+No code change; `skew_list.beam` MD5 `6a761aaf2d4f962af6b5df765f86dbbe`, as in
+1.0.0.
+
+### Changed
+
+- The README, module docs and `rebar.config` state that OTP 27 or later is
+  required (the docs use triple-quoted and `~"..."` strings). On OTP 26 rebar3
+  now stops with "OTP release 27 or later is required by skew_list" instead of
+  syntax errors.
+
 ## [1.0.0] - 2026-11-29
 
 The first published release. The API is stable: the 28 exports and their
