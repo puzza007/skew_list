@@ -336,6 +336,10 @@ doctest_test_() ->
             [Undocumented]
     end.
 
+%% Read from the .beam file: before OTP 28, code:get_doc/1 returns
+%% {error, cover_compiled} under `rebar3 eunit --cover`.
 docs() ->
-    {ok, {docs_v1, _, _, _, _, _, Docs}} = code:get_doc(skew_list),
+    Beam = code:where_is_file("skew_list.beam"),
+    {ok, {skew_list, [{"Docs", Bin}]}} = beam_lib:chunks(Beam, ["Docs"]),
+    {docs_v1, _, _, _, _, _, Docs} = binary_to_term(Bin),
     Docs.
