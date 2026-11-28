@@ -39,6 +39,4 @@ def encodeError : SkewError → Lynx.Exception
   | .functionClause => .error (.atom "function_clause")
   | .badarg => .error (.atom "badarg")
 
-theorem encode_new : encode SkewList.new = .tuple #[.atom "skew_list", .integer 0, .nil] := rfl
-
 end SkewProofs

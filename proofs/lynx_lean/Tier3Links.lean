@@ -651,18 +651,6 @@ theorem sublist2_link (xs : List Lynx.Term) (l : Lynx.Term) :
     exact sublist_2_link xs n
   | _ => simp [Erlang.lists.«sublist/2», sub2, Functor.map, Except.map]
 
-/-- Both sides return lists with the same elements (the skew one canonical),
-or both raise the same exception. -/
-theorem sub_agrees (xs : List Lynx.Term) (e : Except Lynx.Exception (List Lynx.Term))
-    (skew lists : Except Lynx.Exception Lynx.Term)
-    (hs : skew = (fun r => encode (SkewList.fromList r)) <$> e) (hl : lists = encodeList <$> e) :
-    (∃ r, skew = .ok (encode (SkewList.fromList r)) ∧ lists = .ok (encodeList r)) ∨
-      (∃ x, skew = .error x ∧ lists = .error x) := by
-  subst hs hl
-  cases e with
-  | ok r => exact Or.inl ⟨r, rfl, rfl⟩
-  | error x => exact Or.inr ⟨x, rfl, rfl⟩
-
 /-- `lists:sublist/3`'s result on Lean lists. -/
 def sub3 (xs : List Lynx.Term) (s l : Lynx.Term) : Except Lynx.Exception (List Lynx.Term) :=
   match s with

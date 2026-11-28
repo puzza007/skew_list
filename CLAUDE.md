@@ -21,6 +21,13 @@ affected `_build/*/plugins/<name>` or `_build/test/lib/<name>` and rebuild.
 - Lint: `rebar3 xref`, `rebar3 dialyzer`, `rebar3 fmt --check`
 - Lean model: `cd proofs/lean && lake build`
 - Proofs: `cd proofs && mix run verify.exs`
+- Benchmarks: `rebar3 as bench compile`, then
+  `erl -noshell -pa _build/bench/lib/skew_list/ebin -pa _build/bench/lib/skew_list/bench -eval 'skew_list_bench:run(), skew_list_bench:run_tier2(), skew_list_bench:run_tier3(), skew_list_bench:run_tier4(), halt().'`.
+  Run them on an idle machine with the pinned OTP, restricted to its fast
+  cores (`taskset` on Linux), and check that its `skew_list.beam` MD5 matches
+  a local build before using the numbers: a busy laptop swings by 2x. The
+  README tables come from a single run of all four suites. Keep machine names
+  and network details out of the repository and commit messages.
 
 ## Rules
 

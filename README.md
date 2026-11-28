@@ -145,15 +145,16 @@ to its performance cores. The `.beam` is the one the proofs verify (same MD5).
 
 Tier 2, each next to the route through `lists` (`to_list/1`, the `lists`
 function, then `from_list/1` when the result is a skew list); `append` adds
-16 elements. `skew_list_bench:run_tier2()` reproduces the table.
+16 elements at the end and `prepend` puts 16 in front (`append(T, S)`).
+`skew_list_bench:run_tier2()` reproduces the table.
 
-| n | foldl skew | foldl via lists | foldr skew | foldr via lists | map skew | map via lists | filter skew | filter via lists | append skew | append via lists | reverse skew | reverse via lists |
-| --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: |
-| 16 | 68 ns | 144 ns | 82 ns | 121 ns | 96 ns | 200 ns | 166 ns | 202 ns | 249 ns | 371 ns | 142 ns | 173 ns |
-| 256 | 956 ns | 1.8 µs | 1.3 µs | 2.0 µs | 1.2 µs | 2.9 µs | 2.2 µs | 2.5 µs | 1.9 µs | 2.5 µs | 1.8 µs | 2.3 µs |
-| 4096 | 15.0 µs | 28.7 µs | 20.8 µs | 31.6 µs | 19.6 µs | 55.4 µs | 33.7 µs | 39.8 µs | 32.5 µs | 60.2 µs | 38.6 µs | 66.1 µs |
-| 65536 | 242.1 µs | 473.7 µs | 334.6 µs | 513.8 µs | 311.6 µs | 1.1 ms | 563.2 µs | 639.9 µs | 478.8 µs | 651.5 µs | 698.0 µs | 882.0 µs |
-| 1000000 | 3.8 ms | 7.6 ms | 5.1 ms | 10.1 ms | 5.4 ms | 13.9 ms | 8.9 ms | 15.3 ms | 12.0 ms | 12.0 ms | 12.6 ms | 11.5 ms |
+| n | foldl skew | foldl via lists | foldr skew | foldr via lists | map skew | map via lists | filter skew | filter via lists | append skew | append via lists | prepend skew | prepend via lists | reverse skew | reverse via lists |
+| --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: |
+| 16 | 68 ns | 128 ns | 82 ns | 124 ns | 94 ns | 218 ns | 163 ns | 192 ns | 259 ns | 286 ns | 254 ns | 287 ns | 139 ns | 170 ns |
+| 256 | 964 ns | 2.0 µs | 1.3 µs | 2.2 µs | 1.4 µs | 3.2 µs | 2.2 µs | 2.6 µs | 2.1 µs | 2.7 µs | 347 ns | 2.3 µs | 1.9 µs | 2.5 µs |
+| 4096 | 14.7 µs | 49.8 µs | 20.7 µs | 40.1 µs | 22.1 µs | 79.9 µs | 35.2 µs | 50.0 µs | 85.9 µs | 46.1 µs | 345 ns | 61.4 µs | 55.3 µs | 46.0 µs |
+| 65536 | 243.3 µs | 561.4 µs | 332.2 µs | 685.7 µs | 390.2 µs | 859.2 µs | 596.5 µs | 722.5 µs | 755.9 µs | 811.5 µs | 342 ns | 826.3 µs | 694.8 µs | 855.7 µs |
+| 1000000 | 3.8 ms | 9.8 ms | 5.2 ms | 10.1 ms | 10.5 ms | 19.9 ms | 10.4 ms | 15.4 ms | 10.7 ms | 19.0 ms | 367 ns | 16.7 ms | 10.6 ms | 18.2 ms |
 
 * `foldl`, `foldr` and `map` walk the trees directly and are 1.4 to 3 times
   faster than converting; `map` gains most because it keeps the shapes.
@@ -163,8 +164,8 @@ function, then `from_list/1` when the result is a skew list); `append` adds
   cost moves with where garbage collections fall, and the same size flips the
   other way with a larger initial heap (`+hms`).
 * `append` rebuilds while the second list is no longer than the first, and
-  otherwise conses the first list's elements onto the second, which is
-  O(length(S1)).
+  otherwise conses the first list's elements onto the second. Either way it is
+  O(length(S1)), so `prepend` takes the same 350 ns or so at every size.
 
 Tier 3, each next to the same operation on a plain list. `sublist` takes 16
 elements from the middle, `split` cuts in half, and `member` searches for a

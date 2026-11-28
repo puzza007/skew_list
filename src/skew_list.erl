@@ -215,12 +215,12 @@ reverse(#skew_list{len = N} = S) -> build_rev(N, to_list(S)).
 
 -doc """
 Returns a skew list holding the elements of `S1` followed by those of `S2`,
-as `lists:append/2` does for plain lists. O(length(S1) + length(S2)) when
-`S2` is no longer than `S1`, otherwise O(length(S1)).
+as `lists:append/2` does for plain lists. O(length(S1)).
 """.
 -spec append(skew_list(T), skew_list(T)) -> skew_list(T).
 %% Rebuilding both lists in one pass is cheaper than consing the elements of
-%% S1 onto S2 one by one while S2 is no longer than S1.
+%% S1 onto S2 one by one while S2 is no longer than S1, and is still
+%% O(length(S1)) then, as length(S1) + length(S2) =< 2 * length(S1).
 append(#skew_list{len = N1, trees = Trees1}, #skew_list{len = N2} = S2) when N2 =< N1 ->
     build(N1 + N2, to_list_onto(Trees1, to_list(S2)));
 append(#skew_list{} = S1, #skew_list{} = S2) ->

@@ -56,9 +56,12 @@ run_tier2() -> run_tier2(?SIZES).
 run_tier2(Sizes) ->
     io:format(
         "| n | foldl skew | foldl via lists | foldr skew | foldr via lists | map skew | map via lists | "
-        "filter skew | filter via lists | append skew | append via lists | reverse skew | reverse via lists |~n"
+        "filter skew | filter via lists | append skew | append via lists | prepend skew | prepend via lists | "
+        "reverse skew | reverse via lists |~n"
     ),
-    io:format("| --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: |~n"),
+    io:format(
+        "| --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: |~n"
+    ),
     [row_tier2(N) || N <- Sizes],
     ok.
 
@@ -88,11 +91,20 @@ row_tier2(N) ->
             end,
             Ops
         ),
+        per_op(fun() -> rep(Ops, fun() -> skew_list:append(T, S) end) end, Ops),
+        per_op(
+            fun() ->
+                rep(Ops, fun() ->
+                    skew_list:from_list(skew_list:to_list(T) ++ skew_list:to_list(S))
+                end)
+            end,
+            Ops
+        ),
         per_op(fun() -> rep(Ops, fun() -> skew_list:reverse(S) end) end, Ops),
         per_op(fun() -> rep(Ops, fun() -> Via(fun lists:reverse/1) end) end, Ops)
     ],
     io:format(
-        "| ~b | ~s | ~s | ~s | ~s | ~s | ~s | ~s | ~s | ~s | ~s | ~s | ~s |~n", [
+        "| ~b | ~s | ~s | ~s | ~s | ~s | ~s | ~s | ~s | ~s | ~s | ~s | ~s | ~s | ~s |~n", [
             N | [fmt(V) || V <- Times]
         ]
     ).

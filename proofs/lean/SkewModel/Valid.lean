@@ -13,11 +13,6 @@ open Tree
 
 /-! ## Validity is preserved -/
 
-theorem ascending_tail {w : Nat} {ws : List Nat} (h : Ascending (w :: ws)) : Ascending ws := by
-  cases ws with
-  | nil => trivial
-  | cons w2 rest => exact h.2
-
 theorem ascending_spineOk {ws : List Nat} (h : Ascending ws) : SpineOk ws := by
   match ws, h with
   | [], _ => trivial
@@ -147,13 +142,6 @@ theorem length_correct {α : Type} {s : SkewList α} (h : s.Valid) : s.len = s.t
 def consSizes : List Nat → List Nat
   | w1 :: w2 :: rest => if w1 = w2 then (1 + w1 + w2) :: rest else 1 :: w1 :: w2 :: rest
   | ws => 1 :: ws
-
-theorem consTrees_sizes {α : Type} (x : α) (ts : List (Nat × Tree α)) :
-    (consTrees x ts).map Prod.fst = consSizes (ts.map Prod.fst) := by
-  match ts with
-  | [] => rfl
-  | [_] => rfl
-  | (w1, _) :: (w2, _) :: _ => by_cases h : w1 = w2 <;> simp [consTrees, consSizes, h]
 
 theorem consSizes_tlTrees {α : Type} (ts : List (Nat × Tree α)) (hne : ts ≠ [])
     (hs : ∀ p ∈ ts, p.2.Shaped p.1) (hspine : SpineOk (ts.map Prod.fst)) :
