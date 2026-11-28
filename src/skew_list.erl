@@ -63,10 +63,12 @@ new() -> #skew_list{len = 0, trees = []}.
 Adds `X` at the front, as `[X | L]` does. O(1).
 """.
 -spec cons(T, skew_list(T)) -> skew_list(T).
-cons(X, #skew_list{len = Len, trees = [{W, T1}, {W, T2} | Rest]}) ->
-    #skew_list{len = Len + 1, trees = [{2 * W + 1, {X, T1, T2}} | Rest]};
 cons(X, #skew_list{len = Len, trees = Trees}) ->
-    #skew_list{len = Len + 1, trees = [{1, X} | Trees]}.
+    #skew_list{len = Len + 1, trees = cons_trees(X, Trees)}.
+
+%% Two equal smallest trees merge under X; otherwise X becomes a new leaf.
+cons_trees(X, [{W, T1}, {W, T2} | Rest]) -> [{2 * W + 1, {X, T1, T2}} | Rest];
+cons_trees(X, Trees) -> [{1, X} | Trees].
 
 -doc """
 Returns the first element. O(1).
@@ -490,9 +492,13 @@ dup_tree(W, X) ->
     T = dup_tree(W div 2, X),
     {X, T, T}.
 
-%% Builds from the end so every cons keeps the canonical shape.
-from_list_rev([], S) -> S;
-from_list_rev([X | Rest], S) -> from_list_rev(Rest, cons(X, S)).
+%% Conses each element of the list onto S in turn, so the last element ends
+%% up first. Works on the bare spine and builds the record once.
+from_list_rev(Xs, #skew_list{len = Len, trees = Trees}) -> cons_all(Xs, Len, Trees).
+
+%% cons/2 without the record, one element at a time.
+cons_all([], Len, Trees) -> #skew_list{len = Len, trees = Trees};
+cons_all([X | Rest], Len, Trees) -> cons_all(Rest, Len + 1, cons_trees(X, Trees)).
 
 %% Reverses the list onto Acc; local because this module calls no lists functions.
 reverse_onto([], Acc) -> Acc;

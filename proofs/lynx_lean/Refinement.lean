@@ -7,21 +7,28 @@ arguments equals the encoded model result. -/
 
 theorem new_refines : Erlang.skew_list.«new/0» = .ok (encode SkewModel.SkewList.new) := rfl
 
-theorem cons_refines (x : Lynx.Term) (m : SkewList Lynx.Term) :
-    Erlang.skew_list.«cons/2» x (encode m) = .ok (encode (SkewList.cons x m)) := by
-  rcases m with ⟨n, ts⟩
+theorem cons_trees_encode (x : Lynx.Term) (ts : List (Nat × Tree Lynx.Term)) :
+    Erlang.skew_list.«cons_trees/2» x (encodeSpine ts) = .ok (encodeSpine (SkewList.consTrees x ts)) := by
   match ts with
   | (w1, t1) :: (w2, t2) :: rest =>
     by_cases h : w1 = w2
     · subst h
-      simp [Erlang.skew_list.«cons/2», encode, encodeSpine, SkewList.cons, SkewList.consTrees,
-        Lynx.Except.guard, Lynx.Except.tryWith, encodeTree, bind, Except.bind]
+      simp [Erlang.skew_list.«cons_trees/2», encodeSpine, SkewList.consTrees, Lynx.Except.guard,
+        Lynx.Except.tryWith, encodeTree, bind, Except.bind]
       omega
     · have h' : (w2 : Int) ≠ w1 := by omega
-      simp [Erlang.skew_list.«cons/2», encode, encodeSpine, SkewList.cons, SkewList.consTrees,
-        Lynx.Except.guard, Lynx.Except.tryWith, encodeTree, bind, Except.bind, h, h']
-  | [] => simp [Erlang.skew_list.«cons/2», encode, encodeSpine, SkewList.cons, SkewList.consTrees, encodeTree]
-  | [(w, t)] => simp [Erlang.skew_list.«cons/2», encode, encodeSpine, SkewList.cons, SkewList.consTrees, encodeTree]
+      simp [Erlang.skew_list.«cons_trees/2», encodeSpine, SkewList.consTrees, Lynx.Except.guard,
+        Lynx.Except.tryWith, encodeTree, bind, Except.bind, h, h']
+  | [] => simp [Erlang.skew_list.«cons_trees/2», encodeSpine, SkewList.consTrees, encodeTree]
+  | [(w, t)] => simp [Erlang.skew_list.«cons_trees/2», encodeSpine, SkewList.consTrees, encodeTree]
+
+theorem cons_refines (x : Lynx.Term) (m : SkewList Lynx.Term) :
+    Erlang.skew_list.«cons/2» x (encode m) = .ok (encode (SkewList.cons x m)) := by
+  rcases m with ⟨n, ts⟩
+  have hn : ((n : Int) + 1) = ((n + 1 : Nat) : Int) := by omega
+  simp only [Erlang.skew_list.«cons/2», encode, bind, Except.bind, Erlang.erlang.«+/2_integers», hn,
+    cons_trees_encode]
+  rfl
 
 theorem length_refines (m : SkewList Lynx.Term) :
     Erlang.skew_list.«length/1» (encode m) = .ok (.integer m.len) := rfl
@@ -119,16 +126,23 @@ theorem reverse_onto_encode : ∀ (xs : List Lynx.Term) (acc : Lynx.Term),
     rw [this, List.reverse_cons, encodeListOnto_append]
     rfl
 
-theorem from_list_rev_encode : ∀ (ys : List Lynx.Term) (m : SkewList Lynx.Term),
-    Erlang.skew_list.«from_list_rev/2» (encodeList ys) (encode m) =
+theorem cons_all_encode : ∀ (ys : List Lynx.Term) (m : SkewList Lynx.Term),
+    Erlang.skew_list.«cons_all/3» (encodeList ys) (.integer m.len) (encodeSpine m.trees) =
       .ok (encode (ys.foldl (fun s x => SkewList.cons x s) m))
-  | [], m => rfl
+  | [], m => by rw [Erlang.skew_list.«cons_all/3».eq_def]; rfl
   | y :: ys, m => by
-    rw [Erlang.skew_list.«from_list_rev/2».eq_def]
-    simp only [encodeList, encodeListOnto]
-    have := from_list_rev_encode ys (SkewList.cons y m)
+    have := cons_all_encode ys (SkewList.cons y m)
     simp only [encodeList] at this
-    simp only [bind, Except.bind, cons_refines, this, List.foldl_cons]
+    rw [Erlang.skew_list.«cons_all/3».eq_def]
+    have hn : ((m.len : Int) + 1) = ((m.len + 1 : Nat) : Int) := by omega
+    simp only [encodeList, encodeListOnto, bind, Except.bind, Erlang.erlang.«+/2_integers», hn,
+      cons_trees_encode, List.foldl_cons]
+    exact this
+
+theorem from_list_rev_encode (ys : List Lynx.Term) (m : SkewList Lynx.Term) :
+    Erlang.skew_list.«from_list_rev/2» (encodeList ys) (encode m) =
+      .ok (encode (ys.foldl (fun s x => SkewList.cons x s) m)) :=
+  cons_all_encode ys m
 
 theorem length_encodeList : ∀ (xs : List Lynx.Term),
     Erlang.erlang.«length/1» (encodeList xs) = .ok (.integer xs.length)
