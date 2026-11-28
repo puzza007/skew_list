@@ -17,6 +17,9 @@ exception value that changed on a pin bump.
   `append` still conses. `duplicate/2` shares the same spine-size function.
   Results, laws and exceptions are unchanged, and the proofs still run on
   upstream Lynx `0126a98`.
+- `sublist/2,3` and `split/2` push subtrees they take whole without counting
+  each element, allocating 2.2 rather than 2.9 words per element; about
+  1.2–1.9x faster on long prefixes.
 
 ## [0.4.0] - 2026-11-28 (local, not published)
 

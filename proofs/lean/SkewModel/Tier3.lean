@@ -28,24 +28,6 @@ theorem List.anyM_append' {m : Type → Type} [Monad m] [LawfulMonad m] {α : Ty
     · simp [List.anyM_append' p xs l2]
     · simp
 
-/-- One step of `skew_list:take_tree/4`: take `x` while elements remain to
-be taken. -/
-def takeStep {α : Type} (x : α) : Nat × List α → Nat × List α
-  | (0, acc) => (0, acc)
-  | (k + 1, acc) => (k, x :: acc)
-
-theorem foldl_takeStep {α : Type} : ∀ (xs : List α) (k : Nat) (acc : List α),
-    xs.foldl (fun st x => takeStep x st) (k, acc) = (k - min k xs.length, (xs.take k).reverse ++ acc)
-  | [], k, acc => by simp
-  | x :: xs, 0, acc => by
-    rw [List.foldl_cons, show takeStep x (0, acc) = (0, acc) from rfl, foldl_takeStep xs 0 acc]
-    simp
-  | x :: xs, k + 1, acc => by
-    rw [List.foldl_cons, show takeStep x (k + 1, acc) = (k, x :: acc) from rfl, foldl_takeStep xs k (x :: acc)]
-    simp only [List.take_succ_cons, List.reverse_cons, List.append_assoc, List.singleton_append,
-      List.length_cons, Prod.mk.injEq, and_true]
-    omega
-
 namespace Tree
 
 /-- Root, then left, then right, stopping at the first `false`, as

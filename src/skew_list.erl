@@ -455,17 +455,27 @@ take_trees(0, _Trees, Acc) ->
     Acc;
 take_trees(_K, [], Acc) ->
     Acc;
-take_trees(K, [{W, T} | Rest], Acc) ->
-    {K1, Acc1} = take_tree(K, W, T, Acc),
-    take_trees(K1, Rest, Acc1).
+take_trees(K, [{W, T} | Rest], Acc) when K >= W ->
+    take_trees(K - W, Rest, push_tree(W, T, Acc));
+take_trees(K, [{W, T} | _Rest], Acc) ->
+    take_tree(K, W, T, Acc).
 
+%% The first K elements of a tree of size W, for K < W, pushed onto Acc. A
+%% subtree taken whole is pushed without counting.
 take_tree(0, _W, _T, Acc) ->
-    {0, Acc};
-take_tree(K, 1, X, Acc) ->
-    {K - 1, [X | Acc]};
-take_tree(K, W, {X, L, R}, Acc) ->
-    {K1, Acc1} = take_tree(K - 1, W div 2, L, [X | Acc]),
-    take_tree(K1, W div 2, R, Acc1).
+    Acc;
+take_tree(K, W, {X, L, R}, Acc) when K > W div 2 ->
+    Half = W div 2,
+    take_tree(K - 1 - Half, Half, R, push_tree(Half, L, [X | Acc]));
+take_tree(K, W, {X, L, _R}, Acc) ->
+    take_tree(K - 1, W div 2, L, [X | Acc]).
+
+%% The elements of a tree of size W pushed onto Acc, the last on top.
+push_tree(1, X, Acc) ->
+    [X | Acc];
+push_tree(W, {X, L, R}, Acc) ->
+    Half = W div 2,
+    push_tree(Half, R, push_tree(Half, L, [X | Acc])).
 
 -doc """
 Returns a skew list of `N` copies of `X`, as `lists:duplicate/2` does.

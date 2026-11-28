@@ -441,70 +441,142 @@ theorem any_agrees (d : Lynx.Dispatcher) (f : Lynx.Term) (m : SkewList Lynx.Term
 
 /-! ### sublist and split -/
 
-/-- The state the prefix walk returns after a list of elements. -/
-abbrev takeL (xs : List Lynx.Term) (k : Nat) (acc : List Lynx.Term) : Nat × List Lynx.Term :=
-  xs.foldl (fun st x => takeStep x st) (k, acc)
-
-theorem take_tree_encode : ∀ (t : Tree Lynx.Term) (w k : Nat) (acc : List Lynx.Term), t.Shaped w →
-    Erlang.skew_list.«take_tree/4» (.integer k) (.integer w) (encodeTree t) (encodeList acc) =
-      .ok (.tuple #[.integer ((takeL t.toList k acc).1 : Nat), encodeList (takeL t.toList k acc).2])
-  | t, w, 0, acc, _ => by
-    rw [Erlang.skew_list.«take_tree/4».eq_def]
-    simp [takeL, foldl_takeStep]
-  | .leaf x, w, k + 1, acc, h => by
+theorem push_tree_encode : ∀ (t : Tree Lynx.Term) (w : Nat) (acc : List Lynx.Term), t.Shaped w →
+    Erlang.skew_list.«push_tree/3» (.integer w) (encodeTree t) (encodeList acc) =
+      .ok (encodeList (t.toList.reverse ++ acc))
+  | .leaf x, w, acc, h => by
     rw [Tree.shaped_leaf] at h; subst h
-    rw [Erlang.skew_list.«take_tree/4».eq_def]
-    simp only [encodeTree]
-    split
-    · next heq => injection heq with h1; omega
-    · simp [takeL, Tree.toList, takeStep, encodeList, encodeListOnto]
-    all_goals exact (‹Lynx.Term.integer ((1 : Nat) : Int) = Lynx.Term.integer 1 → False› rfl).elim
-  | .node x l r, w, k + 1, acc, h => by
+    rw [Erlang.skew_list.«push_tree/3».eq_def]
+    rfl
+  | .node x l r, w, acc, h => by
     have h' := h
     rw [Tree.shaped_node] at h'
     obtain ⟨h3, _, hl, hr⟩ := h'
-    rw [Erlang.skew_list.«take_tree/4».eq_def]
+    have hd := Erlang.erlang.«div/2_nonneg» (w : Int) 2 (by omega) (by decide)
+    rw [natCast_div2] at hd
+    have hcons : Lynx.Term.cons x (encodeList acc) = encodeList (x :: acc) := rfl
+    rw [Erlang.skew_list.«push_tree/3».eq_def]
     simp only [encodeTree]
     split
     · next heq => injection heq with h1; omega
-    · next _ _ _ heq _ => injection heq with h1; omega
-    · next _ _ _ vx vl vr htup _ _ =>
+    · next _ _ _ vx vl vr htup _ =>
       cases htup
-      have hd := Erlang.erlang.«div/2_nonneg» (w : Int) 2 (by omega) (by decide)
-      rw [natCast_div2] at hd
-      have hk : ((k + 1 : Nat) : Int) - 1 = (k : Int) := by omega
-      have hcons : Lynx.Term.cons x (encodeList acc) = encodeList (x :: acc) := rfl
-      simp only [bind, Except.bind, Erlang.erlang.«-/2_integers», hk, hd, hcons,
-        take_tree_encode l (w / 2) k (x :: acc) hl]
-      rw [take_tree_encode r (w / 2) _ _ hr]
-      simp only [takeL, Tree.toList, List.foldl_cons, List.foldl_append]
-      rfl
+      simp only [bind, Except.bind, hd, hcons, push_tree_encode l (w / 2) (x :: acc) hl,
+        push_tree_encode r (w / 2) _ hr, Tree.toList]
+      simp
     · exact (‹∀ (vX vL vR : Lynx.Term), Lynx.Term.tuple #[x, encodeTree l, encodeTree r] =
           Lynx.Term.tuple ⟨[vX, vL, vR]⟩ → False› _ _ _ rfl).elim
+
+theorem take_tree_zero (w t acc : Lynx.Term) :
+    Erlang.skew_list.«take_tree/4» (.integer 0) w t acc = .ok acc := by
+  rw [Erlang.skew_list.«take_tree/4».eq_def]; rfl
+
+theorem take_tree_node (k : Int) (hk : k ≠ 0) (w x l r acc : Lynx.Term) :
+    Erlang.skew_list.«take_tree/4» (.integer k) w (.tuple #[x, l, r]) acc =
+      Lynx.Except.guard
+        (Lynx.Except.tryWith
+          (do
+            let h ← Erlang.erlang.«div/2» w (.integer 2)
+            Erlang.erlang.«>/2» (.integer k) h)
+          (fun v => pure v) (fun _ => pure (.atom "false")))
+        (fun _ => do
+          let h ← Erlang.erlang.«div/2» w (.integer 2)
+          let a ← Erlang.erlang.«-/2» (.integer k) (.integer 1)
+          let b ← Erlang.erlang.«-/2» a h
+          let c ← Erlang.skew_list.«push_tree/3» h l (.cons x acc)
+          Erlang.skew_list.«take_tree/4» b h r c)
+        (fun _ => do
+          let a ← Erlang.erlang.«-/2» (.integer k) (.integer 1)
+          let h ← Erlang.erlang.«div/2» w (.integer 2)
+          Erlang.skew_list.«take_tree/4» a h l (.cons x acc)) := by
+  rw [Erlang.skew_list.«take_tree/4».eq_def]
+  split
+  · next heq => injection heq with h; exact absurd h hk
+  · rfl
+
+/-- The first `k < w` elements of a tree, pushed onto the accumulator. -/
+theorem take_tree_encode : ∀ (t : Tree Lynx.Term) (w k : Nat) (acc : List Lynx.Term), t.Shaped w → k < w →
+    Erlang.skew_list.«take_tree/4» (.integer k) (.integer w) (encodeTree t) (encodeList acc) =
+      .ok (encodeList ((t.toList.take k).reverse ++ acc))
+  | t, w, 0, acc, _, _ => by
+    rw [show ((0 : Nat) : Int) = 0 from rfl, take_tree_zero]
+    simp
+  | .leaf x, w, k + 1, acc, h, hk => by
+    rw [Tree.shaped_leaf] at h; omega
+  | .node x l r, w, k + 1, acc, h, hk => by
+    have h' := h
+    rw [Tree.shaped_node] at h'
+    obtain ⟨h3, hodd, hl, hr⟩ := h'
+    have ll := Tree.shaped_length hl
+    have hd := Erlang.erlang.«div/2_nonneg» (w : Int) 2 (by omega) (by decide)
+    rw [natCast_div2] at hd
+    have hcons : Lynx.Term.cons x (encodeList acc) = encodeList (x :: acc) := rfl
+    simp only [encodeTree]
+    rw [take_tree_node _ (by omega)]
+    simp only [Lynx.Except.guard, Lynx.Except.tryWith, bind, Except.bind, hd, Erlang.erlang.«>/2_integers»]
+    have e1 : ((k + 1 : Nat) : Int) - 1 = (k : Int) := by omega
+    by_cases hc : ((w / 2 : Nat) : Int) < ((k + 1 : Nat) : Int)
+    · have e2 : (k : Int) - ((w / 2 : Nat) : Int) = ((k - w / 2 : Nat) : Int) := by omega
+      simp only [hc, if_true, Lynx.Term.true, pure, Except.pure, Erlang.erlang.«-/2_integers», e1, e2, hcons,
+        push_tree_encode l (w / 2) (x :: acc) hl,
+        take_tree_encode r (w / 2) (k - w / 2) _ hr (by omega)]
+      have : (x :: (l.toList ++ r.toList)).take (k + 1) = x :: (l.toList ++ r.toList.take (k - w / 2)) := by
+        rw [List.take_succ_cons, List.take_append, List.take_of_length_le (by omega), ll]
+      simp [Tree.toList, this]
+    · simp only [hc, if_false, Lynx.Term.false, pure, Except.pure, Erlang.erlang.«-/2_integers», e1, hcons,
+        take_tree_encode l (w / 2) k (x :: acc) hl (by omega)]
+      have : (x :: (l.toList ++ r.toList)).take (k + 1) = x :: l.toList.take k := by
+        rw [List.take_succ_cons, List.take_append_of_le_length (by omega)]
+      simp [Tree.toList, this]
+
+theorem take_trees_cons (k : Int) (hk : k ≠ 0) (w t rest acc : Lynx.Term) :
+    Erlang.skew_list.«take_trees/3» (.integer k) (.cons (.tuple #[w, t]) rest) acc =
+      Lynx.Except.guard (Erlang.erlang.«>=/2» (.integer k) w)
+        (fun _ => do
+          let d ← Erlang.erlang.«-/2» (.integer k) w
+          let a ← Erlang.skew_list.«push_tree/3» w t acc
+          Erlang.skew_list.«take_trees/3» d rest a)
+        (fun _ => Erlang.skew_list.«take_tree/4» (.integer k) w t acc) := by
+  rw [Erlang.skew_list.«take_trees/3».eq_def]
+  split
+  · next heq => injection heq with h; exact absurd h hk
+  · simp_all
+  · rfl
 
 theorem take_trees_encode : ∀ (ts : List (Nat × Tree Lynx.Term)) (k : Nat) (acc : List Lynx.Term),
     (∀ p ∈ ts, p.2.Shaped p.1) →
     Erlang.skew_list.«take_trees/3» (.integer k) (encodeSpine ts) (encodeList acc) =
-      .ok (encodeList (takeL (ts.flatMap (fun p => p.2.toList)) k acc).2)
+      .ok (encodeList (((ts.flatMap (fun p => p.2.toList)).take k).reverse ++ acc))
   | ts, 0, acc, _ => by
     rw [Erlang.skew_list.«take_trees/3».eq_def]
-    simp [takeL, foldl_takeStep]
+    simp
   | [], k + 1, acc, _ => by
     rw [Erlang.skew_list.«take_trees/3».eq_def]
     simp only [encodeSpine]
-    rfl
+    simp
   | (w, t) :: rest, k + 1, acc, hs => by
-    rw [Erlang.skew_list.«take_trees/3».eq_def]
-    simp only [encodeSpine, take_tree_encode t w (k + 1) acc (hs (w, t) (by simp)), bind, Except.bind]
-    rw [take_trees_encode rest _ _ (fun p hp => hs p (by simp [hp]))]
-    simp only [takeL, List.flatMap_cons, List.foldl_append]
+    have ht : t.Shaped w := hs (w, t) (by simp)
+    have lt : t.toList.length = w := Tree.shaped_length ht
+    simp only [encodeSpine]
+    rw [take_trees_cons _ (by omega)]
+    simp only [Lynx.Except.guard, Lynx.Except.tryWith, Erlang.erlang.«>=/2_integers», List.flatMap_cons]
+    by_cases hc : (w : Int) ≤ ((k + 1 : Nat) : Int)
+    · have e : ((k + 1 : Nat) : Int) - (w : Int) = ((k + 1 - w : Nat) : Int) := by omega
+      simp only [hc, if_true, Lynx.Term.true, bind, Except.bind, Erlang.erlang.«-/2_integers», e,
+        push_tree_encode t w acc ht,
+        take_trees_encode rest (k + 1 - w) _ (fun p hp => hs p (by simp [hp]))]
+      rw [List.take_append, List.take_of_length_le (l := t.toList) (by omega), lt]
+      simp
+    · simp only [hc, if_false, Lynx.Term.false, take_tree_encode t w (k + 1) acc ht (by omega)]
+      rw [List.take_append_of_le_length (l₁ := t.toList) (by omega)]
+      rfl
 
 /-- The prefix `skew_list:sublist/2` and `split/2` collect, last first. -/
 theorem take_encode (m : SkewList Lynx.Term) (hv : m.Valid) (k : Nat) :
     Erlang.skew_list.«take_trees/3» (.integer k) (encodeSpine m.trees) .nil =
       .ok (encodeList (m.toList.take k).reverse) := by
   have := take_trees_encode m.trees k [] hv.1
-  simp only [takeL, foldl_takeStep, List.append_nil] at this
+  simp only [List.append_nil] at this
   exact this
 
 /-- `from_list_rev/2` of the reversed prefix, onto an empty skew list. -/
