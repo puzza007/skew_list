@@ -7,6 +7,11 @@ exception value that changed on a pin bump.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-28 (local, not published)
+
+Verified on OTP 29.1.3, Elixir 1.20.5, Lynx `0126a98`, Lean 4.36.0;
+`skew_list.beam` MD5 `753e6b2f5fbcf05242eb5f96cf956337`. 61 laws.
+
 ### Added
 
 - `last/1`, O(log n), with laws `last_matches_lists` and
@@ -25,6 +30,8 @@ exception value that changed on a pin bump.
   `duplicate_preserves_valid`. The proofs show the greedy spine is the
   canonical one. Its integer recursion, and that of `lists:duplicate/3`, is
   translated with `partial_fixpoint`; the proofs show every call returns.
+- `skew_list_bench:run_tier3/0`, benchmarking the Tier 3 functions against
+  the same operation on a plain list.
 
 ### Changed
 

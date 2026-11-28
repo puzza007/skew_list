@@ -4,11 +4,13 @@ Benchmarks skew_list against plain lists, array and queue.
 
 Run with `rebar3 as bench shell` and `skew_list_bench:run().` Prints a
 Markdown table of nanoseconds per operation and words of memory.
-`skew_list_bench:run_tier2().` prints the Tier 2 functions next to the
+`skew_list_bench:run_tier3().` prints the Tier 3 functions next to the same
+operation on a plain list. `skew_list_bench:run_tier2().` prints the Tier 2
+functions next to the
 route through `lists`: `to_list/1`, the `lists` function, then
 `from_list/1` where the result is a skew list.
 """.
--export([run/0, run/1, run_tier2/0, run_tier2/1]).
+-export([run/0, run/1, run_tier2/0, run_tier2/1, run_tier3/0, run_tier3/1]).
 
 -define(SIZES, [16, 64, 256, 1024, 4096, 16384, 65536, 1000000]).
 
@@ -92,6 +94,47 @@ row_tier2(N) ->
         "| ~b | ~s | ~s | ~s | ~s | ~s | ~s | ~s | ~s | ~s | ~s | ~s | ~s |~n", [
             N | [fmt(V) || V <- Times]
         ]
+    ).
+
+run_tier3() -> run_tier3(?SIZES).
+
+run_tier3(Sizes) ->
+    io:format(
+        "| n | last list | last skew | sublist list | sublist skew | split list | split skew | "
+        "duplicate list | duplicate skew | member list | member skew | words duplicate list | "
+        "words duplicate skew |~n"
+    ),
+    io:format("| --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: |~n"),
+    [row_tier3(N) || N <- Sizes],
+    ok.
+
+%% sublist takes 16 elements from the middle; split cuts in half; member
+%% searches for a missing element, the worst case for both. Memory for the
+%% plain list is flat_size/1 (it shares nothing; size/1 is slow on long lists).
+row_tier3(N) ->
+    L = lists:seq(1, N),
+    S = skew_list:from_list(L),
+    Mid = max(1, N div 2),
+    Ops = max(5, 2000000 div N),
+    Times = [
+        per_op(fun() -> rep(Ops, fun() -> lists:last(L) end) end, Ops),
+        per_op(fun() -> rep(Ops, fun() -> skew_list:last(S) end) end, Ops),
+        per_op(fun() -> rep(Ops, fun() -> lists:sublist(L, Mid, 16) end) end, Ops),
+        per_op(fun() -> rep(Ops, fun() -> skew_list:sublist(S, Mid, 16) end) end, Ops),
+        per_op(fun() -> rep(Ops, fun() -> lists:split(Mid, L) end) end, Ops),
+        per_op(fun() -> rep(Ops, fun() -> skew_list:split(Mid, S) end) end, Ops),
+        per_op(fun() -> rep(Ops, fun() -> lists:duplicate(N, x) end) end, Ops),
+        per_op(fun() -> rep(Ops, fun() -> skew_list:duplicate(N, x) end) end, Ops),
+        per_op(fun() -> rep(Ops, fun() -> lists:member(0, L) end) end, Ops),
+        per_op(fun() -> rep(Ops, fun() -> skew_list:member(0, S) end) end, Ops)
+    ],
+    io:format(
+        "| ~b | ~s | ~s | ~s | ~s | ~s | ~s | ~s | ~s | ~s | ~s | ~b | ~b |~n",
+        [N | [fmt(V) || V <- Times]] ++
+            [
+                erts_debug:flat_size(lists:duplicate(N, x)),
+                erts_debug:size(skew_list:duplicate(N, x))
+            ]
     ).
 
 rep(0, _F) ->

@@ -7,12 +7,12 @@ order follows `lists`. Every exported function has laws comparing it with
 the equivalent plain-list operation, and those laws are proved in Lean 4
 with [Lynx](https://github.com/josevalim/lynx).
 
-> Status: developed locally and not published. 0.2.0 holds Tier 1 (`new/0`,
+> Status: 0.3.0, developed locally and not published. Tier 1 (`new/0`,
 > `cons/2`, `hd/1`, `tl/1`, `length/1`, `nth/2`, `update/3`, `nthtail/2`,
-> `to_list/1`, `from_list/1`) and Tier 2 (`foldl/3`, `foldr/3`, `map/2`,
-> `filter/2`, `append/2`, `reverse/1`). Unreleased Tier 3 adds `last/1`,
-> `member/2`, `all/2`, `any/2`, `sublist/2,3`, `split/2` and `duplicate/2`.
-> All 61 laws are kernel-checked.
+> `to_list/1`, `from_list/1`), Tier 2 (`foldl/3`, `foldr/3`, `map/2`,
+> `filter/2`, `append/2`, `reverse/1`) and Tier 3 (`last/1`, `member/2`,
+> `all/2`, `any/2`, `sublist/2,3`, `split/2`, `duplicate/2`) are complete,
+> with 61 kernel-checked laws.
 
 ## Why
 
@@ -157,6 +157,28 @@ function, then `from_list/1` when the result is a skew list); `append` adds
   faster than converting; `map` gains most because it keeps the shapes.
 * `filter`, `append` and `reverse` build a temporary plain list, as the
   route through `lists` does, and are close to it.
+
+Tier 3, each next to the same operation on a plain list, on OTP 29.1.3.
+`sublist` takes 16 elements from the middle, `split` cuts in half, and
+`member` searches for a missing element. Memory is for `duplicate(n, x)`.
+`skew_list_bench:run_tier3()` reproduces the table.
+
+| n | last list | last skew | sublist list | sublist skew | split list | split skew | duplicate list | duplicate skew | member list | member skew | words duplicate list | words duplicate skew |
+| --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: |
+| 16 | 11 ns | 6 ns | 22 ns | 71 ns | 18 ns | 70 ns | 21 ns | 19 ns | 12 ns | 25 ns | 32 | 26 |
+| 256 | 351 ns | 10 ns | 249 ns | 174 ns | 469 ns | 1.1 µs | 427 ns | 32 ns | 332 ns | 432 ns | 512 | 42 |
+| 4096 | 4.7 µs | 16 ns | 1.6 µs | 121 ns | 8.6 µs | 32.9 µs | 8.8 µs | 48 ns | 3.4 µs | 6.9 µs | 8192 | 58 |
+| 65536 | 49.4 µs | 17 ns | 26.2 µs | 242 ns | 145.8 µs | 611.1 µs | 243.8 µs | 115 ns | 50.9 µs | 95.2 µs | 131072 | 74 |
+| 1000000 | 732.4 µs | 33 ns | 686.0 µs | 275 ns | 3.6 ms | 11.8 ms | 2.6 ms | 367 ns | 419.5 µs | 1.5 ms | 2000000 | 420 |
+
+* `last`, `sublist/3` from the middle and `duplicate` use the structure:
+  O(log n) where `lists` is O(n), so thousands of times faster at 1,000,000.
+  `duplicate` also takes 420 words for a million copies, against 2,000,000.
+* `split` is about three times slower than `lists:split/2`: the suffix is
+  O(log n), but the prefix is rebuilt with `cons`, which costs more per
+  element than a plain cons cell.
+* `member` is about twice as slow as the `lists:member/2` BIF, which is
+  written in C.
 
 ## License
 
