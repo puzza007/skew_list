@@ -7,12 +7,13 @@ order follows `lists`. Every exported function has laws comparing it with
 the equivalent plain-list operation, and those laws are proved in Lean 4
 with [Lynx](https://github.com/josevalim/lynx).
 
-> Status: 0.3.0, developed locally and not published. Tier 1 (`new/0`,
+> Status: 0.4.0, developed locally and not published. Tier 1 (`new/0`,
 > `cons/2`, `hd/1`, `tl/1`, `length/1`, `nth/2`, `update/3`, `nthtail/2`,
 > `to_list/1`, `from_list/1`), Tier 2 (`foldl/3`, `foldr/3`, `map/2`,
 > `filter/2`, `append/2`, `reverse/1`) and Tier 3 (`last/1`, `member/2`,
-> `all/2`, `any/2`, `sublist/2,3`, `split/2`, `duplicate/2`) are complete,
-> with 61 kernel-checked laws.
+> `all/2`, `any/2`, `sublist/2,3`, `split/2`, `duplicate/2`) and Tier 4
+> (`zip/2`, `unzip/1`, `mapfoldl/3`, `mapfoldr/3`) are complete, with 73
+> kernel-checked laws.
 
 ## Why
 
@@ -49,6 +50,9 @@ with [Lynx](https://github.com/josevalim/lynx).
 | `sublist(S, Len)`, `sublist(S, Start, Len)` | O(Len + log n) | `lists:sublist/2,3` |
 | `split(N, S) -> {S1, S2}` | O(N + log n) | `lists:split/2` |
 | `duplicate(N, X) -> S` | O(log n) time and memory (shared subtrees) | `lists:duplicate/2` |
+| `zip(S1, S2) -> S` | O(n), trees paired directly | `lists:zip/2`; `function_clause` for unequal lengths |
+| `unzip(S) -> {S1, S2}` | O(n) | `lists:unzip/1`; `function_clause` for a non-pair |
+| `mapfoldl(F, Acc, S)`, `mapfoldr(F, Acc, S)` | O(n) | `lists:mapfoldl/3`, `lists:mapfoldr/3`; `{badmatch, V}` for a non-pair result |
 
 The functions that take a fun raise `function_clause` when it is not a fun of
 the right arity, even for an empty list, and pass through anything the fun
@@ -60,7 +64,7 @@ position: every length has exactly one shape.
 ## What is proven
 
 Every export has laws stating that it agrees with the plain-list operation
-on its elements (see [proofs/LAWS.md](proofs/LAWS.md)). All 61 laws are
+on its elements (see [proofs/LAWS.md](proofs/LAWS.md)). All 73 laws are
 kernel-checked by Lean through Lynx, on:
 
 | Component | Version |
@@ -69,7 +73,7 @@ kernel-checked by Lean through Lynx, on:
 | Elixir | 1.20.5 |
 | Lynx | `0126a980b13b80d962b20f07713b8c263e475017` |
 | Lean | `leanprover/lean4:v4.36.0` |
-| `skew_list.beam` MD5 (`beam_lib:md5/1`) | `753e6b2f5fbcf05242eb5f96cf956337` |
+| `skew_list.beam` MD5 (`beam_lib:md5/1`) | `32559f56df5708aa3d18a41d970997f5` |
 
 `proofs/verify.exs` writes these values to
 `proofs/_build/verification_report.json` on every run. Building with the
@@ -77,8 +81,9 @@ same OTP and `compiler` gives the same `.beam`, which you can compare by MD5.
 
 ### Functions that take a fun
 
-`foldl/3`, `foldr/3`, `map/2`, `filter/2`, `all/2` and `any/2` call code
-the library does not control, so what is proved depends on the fun:
+`foldl/3`, `foldr/3`, `map/2`, `filter/2`, `all/2`, `any/2`, `mapfoldl/3`
+and `mapfoldr/3` call code the library does not control, so what is proved
+depends on the fun:
 
 | Guarantee | Condition on `F` | Claim | Checked against the compiled code |
 | :-- | :-- | :-- | :-- |
@@ -91,11 +96,11 @@ closures over captured values and calls to other deterministic funs all
 qualify. Funs that use the process dictionary, ETS, `self()`, time, `rand` or
 I/O do not: for them only the Order guarantee applies, and it is not
 kernel-checked against the compiled code. The call order is that of `lists`
-on OTP 29.1.3 (`map/2`, `filter/2`, `all/2` and `any/2` call first to
-last, `foldr/3` last to first; `all/2` and `any/2` stop at the first decisive
+on OTP 29.1.3 (`map/2`, `filter/2`, `all/2`, `any/2` and `mapfoldl/3` call
+first to last, `foldr/3` and `mapfoldr/3` last to first; `all/2` and `any/2` stop at the first decisive
 result); it is identical on OTP 27 and 28.
 
-The Erlang laws themselves range over eight pure sample funs in
+The Erlang laws themselves range over nine pure sample funs in
 `skew_list_laws:samples/0`, which is what keeps them from being vacuous.
 
 ### Trusted
@@ -118,19 +123,16 @@ laws were also checked, unchanged, on OTP 27.3.4.20 (the 0.2.0 pin) and
 ## Benchmarks
 
 Nanoseconds per operation (best of three) and memory in words for a list of
-`n` integers, on OTP 27.3.4.20 (Apple silicon). `skew_list_bench:run()`
+`n` integers, on OTP 29.1.3 (Apple silicon), best of three runs. `skew_list_bench:run()`
 reproduces the table.
 
 | n | nth list | nth array | nth skew | update list | update array | update skew | cons+tl list | cons+tl queue | cons+tl skew | words list | words array | words skew |
 | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: |
-| 16 | 16 ns | 11 ns | 20 ns | 126 ns | 37 ns | 31 ns | 2 ns | 4 ns | 6 ns | 32 | 40 | 42 |
-| 64 | 34 ns | 9 ns | 27 ns | 301 ns | 57 ns | 68 ns | 2 ns | 4 ns | 5 ns | 128 | 95 | 138 |
-| 256 | 104 ns | 10 ns | 32 ns | 1.1 µs | 43 ns | 38 ns | 2 ns | 4 ns | 5 ns | 512 | 340 | 522 |
-| 1024 | 384 ns | 12 ns | 32 ns | 4.4 µs | 40 ns | 38 ns | 2 ns | 5 ns | 6 ns | 2048 | 1307 | 2058 |
-| 4096 | 1.9 µs | 14 ns | 31 ns | 18.6 µs | 44 ns | 44 ns | 2 ns | 6 ns | 7 ns | 8192 | 5080 | 8202 |
-| 16384 | 4.7 µs | 20 ns | 36 ns | 97.8 µs | 111 ns | 89 ns | 3 ns | 8 ns | 11 ns | 32768 | 20243 | 32778 |
-| 65536 | 41.9 µs | 43 ns | 61 ns | 411.3 µs | 88 ns | 76 ns | 4 ns | 6 ns | 7 ns | 131072 | 80860 | 131082 |
-| 1000000 | 303.6 µs | 19 ns | 50 ns | 4.5 ms | 85 ns | 67 ns | 2 ns | 6 ns | 8 ns | 2000000 | 1233338 | 2000028 |
+| 16 | 14 ns | 9 ns | 19 ns | 80 ns | 68 ns | 31 ns | 2 ns | 4 ns | 6 ns | 32 | 44 | 42 |
+| 256 | 93 ns | 10 ns | 31 ns | 1.1 µs | 48 ns | 93 ns | 2 ns | 4 ns | 5 ns | 512 | 316 | 522 |
+| 4096 | 1.6 µs | 13 ns | 30 ns | 17.8 µs | 31 ns | 41 ns | 2 ns | 4 ns | 6 ns | 8192 | 4668 | 8202 |
+| 65536 | 15.5 µs | 11 ns | 36 ns | 362.3 µs | 40 ns | 44 ns | 3 ns | 6 ns | 6 ns | 131072 | 74300 | 131082 |
+| 1000000 | 282.2 µs | 17 ns | 46 ns | 13.1 ms | 85 ns | 102 ns | 4 ns | 6 ns | 8 ns | 2000000 | 1133400 | 2000028 |
 
 * `nth/2` beats `lists:nth/2` from about n = 64 and `update/3` beats
   rebuilding a plain list from n = 16.
@@ -147,11 +149,11 @@ function, then `from_list/1` when the result is a skew list); `append` adds
 
 | n | foldl skew | foldl via lists | foldr skew | foldr via lists | map skew | map via lists | filter skew | filter via lists | append skew | append via lists | reverse skew | reverse via lists |
 | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: |
-| 16 | 32 ns | 69 ns | 63 ns | 57 ns | 38 ns | 156 ns | 80 ns | 113 ns | 124 ns | 276 ns | 105 ns | 163 ns |
-| 256 | 499 ns | 887 ns | 426 ns | 1.8 µs | 714 ns | 4.4 µs | 1.5 µs | 3.0 µs | 2.7 µs | 4.0 µs | 2.2 µs | 2.9 µs |
-| 4096 | 8.1 µs | 34.4 µs | 8.7 µs | 50.4 µs | 12.4 µs | 133.6 µs | 49.2 µs | 91.8 µs | 112.5 µs | 136.5 µs | 76.4 µs | 112.7 µs |
-| 65536 | 129.4 µs | 342.4 µs | 122.7 µs | 613.9 µs | 239.9 µs | 2.0 ms | 689.8 µs | 1.2 ms | 1.7 ms | 1.9 ms | 1.3 ms | 1.8 ms |
-| 1000000 | 2.3 ms | 5.9 ms | 1.7 ms | 9.8 ms | 6.2 ms | 38.4 ms | 18.0 ms | 20.4 ms | 35.0 ms | 35.8 ms | 25.5 ms | 42.1 ms |
+| 16 | 26 ns | 69 ns | 28 ns | 57 ns | 41 ns | 139 ns | 73 ns | 100 ns | 99 ns | 215 ns | 66 ns | 107 ns |
+| 256 | 449 ns | 1.2 µs | 399 ns | 1.8 µs | 644 ns | 3.5 µs | 1.2 µs | 2.2 µs | 1.8 µs | 2.7 µs | 1.5 µs | 2.6 µs |
+| 4096 | 7.6 µs | 19.3 µs | 6.6 µs | 35.6 µs | 11.3 µs | 101.9 µs | 35.5 µs | 70.0 µs | 73.1 µs | 86.1 µs | 55.6 µs | 87.5 µs |
+| 65536 | 131.9 µs | 370.2 µs | 129.8 µs | 697.3 µs | 243.4 µs | 2.4 ms | 619.0 µs | 774.6 µs | 1.3 ms | 1.2 ms | 685.4 µs | 1.2 ms |
+| 1000000 | 2.3 ms | 6.5 ms | 1.8 ms | 8.8 ms | 5.6 ms | 49.4 ms | 13.3 ms | 23.3 ms | 30.2 ms | 30.6 ms | 25.7 ms | 33.3 ms |
 
 * `foldl`, `foldr` and `map` walk the trees directly and are 2 to 8 times
   faster than converting; `map` gains most because it keeps the shapes.
@@ -165,20 +167,35 @@ Tier 3, each next to the same operation on a plain list, on OTP 29.1.3.
 
 | n | last list | last skew | sublist list | sublist skew | split list | split skew | duplicate list | duplicate skew | member list | member skew | words duplicate list | words duplicate skew |
 | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: | --: |
-| 16 | 11 ns | 6 ns | 22 ns | 71 ns | 18 ns | 70 ns | 21 ns | 19 ns | 12 ns | 25 ns | 32 | 26 |
-| 256 | 351 ns | 10 ns | 249 ns | 174 ns | 469 ns | 1.1 µs | 427 ns | 32 ns | 332 ns | 432 ns | 512 | 42 |
-| 4096 | 4.7 µs | 16 ns | 1.6 µs | 121 ns | 8.6 µs | 32.9 µs | 8.8 µs | 48 ns | 3.4 µs | 6.9 µs | 8192 | 58 |
-| 65536 | 49.4 µs | 17 ns | 26.2 µs | 242 ns | 145.8 µs | 611.1 µs | 243.8 µs | 115 ns | 50.9 µs | 95.2 µs | 131072 | 74 |
-| 1000000 | 732.4 µs | 33 ns | 686.0 µs | 275 ns | 3.6 ms | 11.8 ms | 2.6 ms | 367 ns | 419.5 µs | 1.5 ms | 2000000 | 420 |
+| 16 | 10 ns | 6 ns | 22 ns | 72 ns | 19 ns | 56 ns | 18 ns | 18 ns | 10 ns | 26 ns | 32 | 26 |
+| 256 | 319 ns | 9 ns | 113 ns | 112 ns | 431 ns | 980 ns | 408 ns | 31 ns | 217 ns | 344 ns | 512 | 42 |
+| 4096 | 4.8 µs | 13 ns | 1.6 µs | 109 ns | 8.8 µs | 26.4 µs | 8.9 µs | 45 ns | 3.1 µs | 6.8 µs | 8192 | 58 |
+| 65536 | 109.7 µs | 17 ns | 26.4 µs | 119 ns | 146.4 µs | 387.2 µs | 201.8 µs | 56 ns | 47.6 µs | 103.6 µs | 131072 | 74 |
+| 1000000 | 645.8 µs | 42 ns | 462.0 µs | 117 ns | 3.2 ms | 11.2 ms | 2.3 ms | 200 ns | 470.9 µs | 1.6 ms | 2000000 | 420 |
 
 * `last`, `sublist/3` from the middle and `duplicate` use the structure:
   O(log n) where `lists` is O(n), so thousands of times faster at 1,000,000.
   `duplicate` also takes 420 words for a million copies, against 2,000,000.
-* `split` is about three times slower than `lists:split/2`: the suffix is
-  O(log n), but the prefix is rebuilt with `cons`, which costs more per
-  element than a plain cons cell.
-* `member` is about twice as slow as the `lists:member/2` BIF, which is
-  written in C.
+* `split` is about 2.5 to 3.5 times slower than `lists:split/2`: the suffix is
+  O(log n), but the prefix has to be rebuilt in canonical shape, which costs
+  more per element than a plain cons cell.
+* `member` is two to three times slower than the `lists:member/2` BIF, which
+  is written in C.
+
+Tier 4, each next to the same operation on a plain list. `zip` pairs two
+skew lists of `n` integers, `unzip` splits `n` pairs and `mapfoldl` maps and
+sums. `skew_list_bench:run_tier4()` reproduces the table.
+
+| n | zip list | zip skew | unzip list | unzip skew | mapfoldl list | mapfoldl skew |
+| --: | --: | --: | --: | --: | --: | --: |
+| 16 | 42 ns | 40 ns | 67 ns | 54 ns | 84 ns | 64 ns |
+| 256 | 1.6 µs | 610 ns | 947 ns | 914 ns | 2.3 µs | 1.1 µs |
+| 4096 | 26.9 µs | 20.3 µs | 26.1 µs | 18.5 µs | 36.7 µs | 15.8 µs |
+| 65536 | 559.3 µs | 462.7 µs | 634.5 µs | 407.9 µs | 699.5 µs | 643.8 µs |
+| 1000000 | 11.8 ms | 12.4 ms | 8.5 ms | 12.6 ms | 12.9 ms | 13.7 ms |
+
+* `zip`, `unzip` and `mapfoldl` keep the tree shapes and run within about 1.5
+  times of `lists` either way; they are there for convenience, not speed.
 
 ## License
 

@@ -7,6 +7,11 @@ exception value that changed on a pin bump.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-28 (local, not published)
+
+Verified on OTP 29.1.3, Elixir 1.20.5, Lynx `0126a98`, Lean 4.36.0;
+`skew_list.beam` MD5 `32559f56df5708aa3d18a41d970997f5`. 73 laws.
+
 ### Added
 
 - `zip/2`, pairing trees directly (equal lengths have equal shapes), with
@@ -18,12 +23,15 @@ exception value that changed on a pin bump.
   the lemmas `mapfoldl_agrees` and `mapfoldr_agrees` for every deterministic
   fun. A non-pair result raises `{badmatch, V}`, as `lists` does. A ninth
   sample fun, `sample_pair2/2`, returns a pair so the laws cover success.
+- `skew_list_bench:run_tier4/0`, and `scripts/check`, which runs the whole
+  suite (tests, lint, proofs in parallel) in about 15 seconds.
 
 ### Changed
 
 - Rebuilding (`from_list`, `reverse`, `append`, `filter`, `sublist`,
   `split`) conses onto the bare spine and builds the record once: `split`
-  is about 1.6x faster at 65k-1M elements.
+  is about 1.6x faster at 65k elements; at 1M the gain is within the
+  benchmark's noise.
 
 ## [0.3.0] - 2026-11-28 (local, not published)
 

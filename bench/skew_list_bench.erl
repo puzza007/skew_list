@@ -4,13 +4,14 @@ Benchmarks skew_list against plain lists, array and queue.
 
 Run with `rebar3 as bench shell` and `skew_list_bench:run().` Prints a
 Markdown table of nanoseconds per operation and words of memory.
-`skew_list_bench:run_tier3().` prints the Tier 3 functions next to the same
+`skew_list_bench:run_tier4().` prints the Tier 4 functions next to the same
+operation on a plain list. `skew_list_bench:run_tier3().` prints the Tier 3 functions next to the same
 operation on a plain list. `skew_list_bench:run_tier2().` prints the Tier 2
 functions next to the
 route through `lists`: `to_list/1`, the `lists` function, then
 `from_list/1` where the result is a skew list.
 """.
--export([run/0, run/1, run_tier2/0, run_tier2/1, run_tier3/0, run_tier3/1]).
+-export([run/0, run/1, run_tier2/0, run_tier2/1, run_tier3/0, run_tier3/1, run_tier4/0, run_tier4/1]).
 
 -define(SIZES, [16, 64, 256, 1024, 4096, 16384, 65536, 1000000]).
 
@@ -136,6 +137,33 @@ row_tier3(N) ->
                 erts_debug:size(skew_list:duplicate(N, x))
             ]
     ).
+
+run_tier4() -> run_tier4(?SIZES).
+
+run_tier4(Sizes) ->
+    io:format(
+        "| n | zip list | zip skew | unzip list | unzip skew | mapfoldl list | mapfoldl skew |~n"
+    ),
+    io:format("| --: | --: | --: | --: | --: | --: | --: |~n"),
+    [row_tier4(N) || N <- Sizes],
+    ok.
+
+row_tier4(N) ->
+    L = lists:seq(1, N),
+    S = skew_list:from_list(L),
+    Ps = lists:zip(L, L),
+    SP = skew_list:from_list(Ps),
+    F = fun(X, A) -> {X + 1, A + X} end,
+    Ops = max(5, 2000000 div N),
+    Times = [
+        per_op(fun() -> rep(Ops, fun() -> lists:zip(L, L) end) end, Ops),
+        per_op(fun() -> rep(Ops, fun() -> skew_list:zip(S, S) end) end, Ops),
+        per_op(fun() -> rep(Ops, fun() -> lists:unzip(Ps) end) end, Ops),
+        per_op(fun() -> rep(Ops, fun() -> skew_list:unzip(SP) end) end, Ops),
+        per_op(fun() -> rep(Ops, fun() -> lists:mapfoldl(F, 0, L) end) end, Ops),
+        per_op(fun() -> rep(Ops, fun() -> skew_list:mapfoldl(F, 0, S) end) end, Ops)
+    ],
+    io:format("| ~b | ~s | ~s | ~s | ~s | ~s | ~s |~n", [N | [fmt(V) || V <- Times]]).
 
 rep(0, _F) ->
     ok;
