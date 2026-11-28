@@ -60,6 +60,10 @@ laws and functions up by the same name and arity.
     valid_in_range0/2,
     obs_nth_1_is_hd_requires/1,
     obs_nth_1_is_hd_ensures/1,
+    append_matches_lists_requires/2,
+    append_matches_lists_ensures/2,
+    append_preserves_valid_requires/2,
+    append_preserves_valid_ensures/2,
     reverse_matches_lists_requires/1,
     reverse_matches_lists_ensures/1,
     reverse_preserves_valid_requires/1,
@@ -354,6 +358,43 @@ simp only [«reverse_preserves_valid_requires/1»] at requires
 obtain ⟨m, hv, rfl⟩ := SkewProofs.is_valid_sound _ requires
 simp only [«reverse_preserves_valid_ensures/1», SkewProofs.reverse_refines _ hv.1, bind, Except.bind]
 exact SkewProofs.is_valid_encode _ (SkewModel.SkewList.fromList_valid _)
+"""
+).
+
+-law(#{
+    name => {append_matches_lists, [s1, s2]},
+    requires => append_matches_lists_requires,
+    ensures => append_matches_lists_ensures
+}).
+-proof(
+    ~"""
+simp only [«append_matches_lists_requires/2», Lynx.Term.true] at requires
+rw [Lynx.Except.andAlso_eq_true] at requires
+obtain ⟨r1, r2⟩ := requires
+obtain ⟨m1, hv1, rfl⟩ := SkewProofs.is_valid_sound _ r1
+obtain ⟨m2, hv2, rfl⟩ := SkewProofs.is_valid_sound _ r2
+have hsp := SkewModel.SkewList.append_spec m1 hv2
+simp only [«append_matches_lists_ensures/2», SkewProofs.append_refines _ _ hv1.1, bind, Except.bind,
+  SkewProofs.elements_encode _ hsp.1.1, SkewProofs.elements_encode _ hv1.1, SkewProofs.elements_encode _ hv2.1,
+  SkewProofs.append_link, hsp.2]
+exact Erlang.erlang.«=:=/2_self» _
+"""
+).
+
+-law(#{
+    name => {append_preserves_valid, [s1, s2]},
+    requires => append_preserves_valid_requires,
+    ensures => append_preserves_valid_ensures
+}).
+-proof(
+    ~"""
+simp only [«append_preserves_valid_requires/2», Lynx.Term.true] at requires
+rw [Lynx.Except.andAlso_eq_true] at requires
+obtain ⟨r1, r2⟩ := requires
+obtain ⟨m1, hv1, rfl⟩ := SkewProofs.is_valid_sound _ r1
+obtain ⟨m2, hv2, rfl⟩ := SkewProofs.is_valid_sound _ r2
+simp only [«append_preserves_valid_ensures/2», SkewProofs.append_refines _ _ hv1.1, bind, Except.bind]
+exact SkewProofs.is_valid_encode _ (SkewModel.SkewList.append_spec m1 hv2).1
 """
 ).
 
@@ -704,6 +745,13 @@ reverse_matches_lists_ensures(S) ->
 
 reverse_preserves_valid_requires(S) -> is_valid(S).
 reverse_preserves_valid_ensures(S) -> is_valid(skew_list:reverse(S)).
+
+append_matches_lists_requires(S1, S2) -> is_valid(S1) andalso is_valid(S2).
+append_matches_lists_ensures(S1, S2) ->
+    elements(skew_list:append(S1, S2)) =:= lists:append(elements(S1), elements(S2)).
+
+append_preserves_valid_requires(S1, S2) -> is_valid(S1) andalso is_valid(S2).
+append_preserves_valid_ensures(S1, S2) -> is_valid(skew_list:append(S1, S2)).
 
 equal_iff_elements_equal_requires(S1, S2) -> is_valid(S1) andalso is_valid(S2).
 equal_iff_elements_equal_ensures(S1, S2) -> (S1 =:= S2) =:= (elements(S1) =:= elements(S2)).

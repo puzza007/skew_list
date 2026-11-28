@@ -23,7 +23,8 @@ order follows `lists`.
     nthtail/2,
     to_list/1,
     from_list/1,
-    reverse/1
+    reverse/1,
+    append/2
 ]).
 -export_type([skew_list/0, skew_list/1]).
 
@@ -199,6 +200,14 @@ Returns a skew list holding the elements of `S` in reverse order, as
 """.
 -spec reverse(skew_list(T)) -> skew_list(T).
 reverse({skew_list, _Len, _Trees} = S) -> from_list_rev(to_list(S), new()).
+
+-doc """
+Returns a skew list holding the elements of `S1` followed by those of `S2`,
+as `lists:append/2` does for plain lists. O(length(S1)).
+""".
+-spec append(skew_list(T), skew_list(T)) -> skew_list(T).
+append({skew_list, _Len1, _Trees1} = S1, {skew_list, _Len2, _Trees2} = S2) ->
+    from_list_rev(lists_reverse(to_list(S1), []), S2).
 
 %% Builds from the end so every cons keeps the canonical shape.
 from_list_rev([], S) -> S;

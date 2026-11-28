@@ -47,7 +47,9 @@ non_skew_input_test_() ->
         ?_assertError(function_clause, skew_list:nth(1, [a])),
         ?_assertError(function_clause, skew_list:update(1, x, [a])),
         ?_assertError(function_clause, skew_list:nthtail(1, [a])),
-        ?_assertError(function_clause, skew_list:reverse([a]))
+        ?_assertError(function_clause, skew_list:reverse([a])),
+        ?_assertError(function_clause, skew_list:append([a], skew_list:new())),
+        ?_assertError(function_clause, skew_list:append(skew_list:new(), [a]))
     ].
 
 %% CUJ 2: older versions stay valid.
@@ -110,4 +112,15 @@ reverse_test_() ->
             skew_list:reverse(skew_list:from_list(lists:seq(1, N)))
         )
      || N <- [0, 1, 2, 3, 4, 7, 15, 40]
+    ].
+
+append_test_() ->
+    [
+        ?_assertEqual(
+            skew_list:from_list(lists:seq(1, N) ++ lists:seq(101, 100 + M)),
+            skew_list:append(
+                skew_list:from_list(lists:seq(1, N)), skew_list:from_list(lists:seq(101, 100 + M))
+            )
+        )
+     || N <- [0, 1, 3, 7, 15], M <- [0, 1, 2, 4, 15]
     ].

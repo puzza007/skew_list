@@ -189,4 +189,19 @@ theorem reverse_link (xs : List Lynx.Term) :
     rw [this]
     simp [encodeListOnto_append, encodeListOnto]
 
+/-! ### append -/
+
+theorem plusplus_encode : ∀ (xs : List Lynx.Term) (r : Lynx.Term),
+    Erlang.erlang.«++/2» (encodeList xs) r = .ok (encodeListOnto xs r)
+  | [], r => rfl
+  | x :: xs, r => by
+    have := plusplus_encode xs r
+    simp only [encodeList] at this
+    simp only [encodeList, encodeListOnto, Erlang.erlang.«++/2», this, bind, Except.bind]
+
+theorem append_link (xs ys : List Lynx.Term) :
+    Erlang.lists.«append/2» (encodeList xs) (encodeList ys) = .ok (encodeList (xs ++ ys)) := by
+  simp only [Erlang.lists.«append/2», plusplus_encode xs (encodeList ys)]
+  simp only [encodeList, encodeListOnto_append]
+
 end SkewProofs

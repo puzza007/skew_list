@@ -40,6 +40,8 @@ order". It lives in `src/skew_list_laws.erl` and is reviewed like
 | `nthtail_preserves_valid` | valid `S`, `N` in range: `is_valid(nthtail(N, S))` | `nthtail_valid` (via `dropTrees_eq`: dropping equals `N` calls of `tl`) | 4 | | verified |
 | `reverse_matches_lists` | valid `S`: `elements(reverse(S)) =:= lists:reverse(elements(S))` | `reverse_refines`, `reverse_link` (trusts Lynx's model of `lists:reverse/2`), `fromList_correct` | T1 | | verified |
 | `reverse_preserves_valid` | valid `S`: `is_valid(reverse(S))` | `reverse_refines`, `fromList_valid` | T1 | | verified |
+| `append_matches_lists` | valid `S1`, `S2`: `elements(append(S1, S2)) =:= lists:append(elements(S1), elements(S2))` | `append_refines`, `append_spec`, `append_link` (trusts Lynx's model of `++`) | T2 | | verified |
+| `append_preserves_valid` | valid `S1`, `S2`: `is_valid(append(S1, S2))` | `append_refines`, `append_spec` | T2 | | verified |
 
 `ref_update/3` (trusted) first evaluates `lists:nth(N, L)`, then replaces
 position `N` by direct recursion, so its only OTP dependency is `lists:nth/2`.

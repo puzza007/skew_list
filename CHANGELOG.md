@@ -10,6 +10,7 @@ exception value that changed on a pin bump.
 ### Added
 
 - `reverse/1`, with laws `reverse_matches_lists` and `reverse_preserves_valid`.
+- `append/2`, with laws `append_matches_lists` and `append_preserves_valid`.
 
 ## [0.1.0] - 2026-11-28 (local, not published)
 
