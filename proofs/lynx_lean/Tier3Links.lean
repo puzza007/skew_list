@@ -790,4 +790,166 @@ theorem sub3_error (xs : List Lynx.Term) (s l : Lynx.Term) (x : Lynx.Exception) 
     · cases h; rfl
   · cases h; rfl
 
+/-! ### duplicate -/
+
+theorem dup_tree_one (x : Lynx.Term) : Erlang.skew_list.«dup_tree/2» (.integer 1) x = .ok x := by
+  rw [Erlang.skew_list.«dup_tree/2».eq_def]; rfl
+
+theorem dup_tree_big (w : Int) (hw : w ≠ 1) (x : Lynx.Term) :
+    Erlang.skew_list.«dup_tree/2» (.integer w) x =
+      (do
+        let h ← Erlang.erlang.«div/2» (.integer w) (.integer 2)
+        let t ← Erlang.skew_list.«dup_tree/2» h x
+        pure (.tuple #[x, t, t])) := by
+  rw [Erlang.skew_list.«dup_tree/2».eq_def]
+  split
+  · next heq => injection heq with h; exact absurd h hw
+  · rfl
+
+theorem dup_tree_encode (x : Lynx.Term) (w : Nat) (hp : Perfect w) :
+    Erlang.skew_list.«dup_tree/2» (.integer w) x = .ok (encodeTree (Tree.dupW w x)) := by
+  have h1 := perfect_pos hp
+  by_cases hw : w = 1
+  · subst hw
+    rw [Tree.dupW, if_pos (Nat.le_refl 1)]
+    exact dup_tree_one x
+  · have hh := perfect_half hp (by omega)
+    have hd := Erlang.erlang.«div/2_nonneg» (w : Int) 2 (by omega) (by decide)
+    rw [natCast_div2] at hd
+    rw [dup_tree_big w (by omega) x]
+    simp only [bind, Except.bind, hd, dup_tree_encode x (w / 2) hh]
+    conv => rhs; rw [Tree.dupW, if_neg (by omega)]
+    rfl
+termination_by w
+decreasing_by omega
+
+theorem top_size_encode (n w : Nat) :
+    Erlang.skew_list.«top_size/2» (.integer n) (.integer w) = .ok (.integer (topSize n w)) := by
+  rw [Erlang.skew_list.«top_size/2».eq_def]
+  have hm : (2 : Int) * w + 1 = ((2 * w + 1 : Nat) : Int) := by omega
+  simp only [Lynx.Except.guard, Lynx.Except.tryWith, bind, Except.bind, Erlang.erlang.«*/2_integers»,
+    Erlang.erlang.«+/2_integers», Erlang.erlang.«=</2_integers», hm]
+  by_cases h : 2 * w + 1 ≤ n
+  · rw [if_pos (by omega), topSize, if_pos h]
+    simp only [Lynx.Term.true]
+    exact top_size_encode n (2 * w + 1)
+  · rw [if_neg (by omega), topSize, if_neg h]
+    rfl
+termination_by n - w
+decreasing_by omega
+
+theorem dup_spine_zero (w x acc : Lynx.Term) :
+    Erlang.skew_list.«dup_spine/4» (.integer 0) w x acc = .ok acc := by
+  rw [Erlang.skew_list.«dup_spine/4».eq_def]; rfl
+
+theorem dup_spine_pos (n : Int) (hn : n ≠ 0) (w x acc : Lynx.Term) :
+    Erlang.skew_list.«dup_spine/4» (.integer n) w x acc =
+      Lynx.Except.guard (Erlang.erlang.«=</2» w (.integer n))
+        (fun _ => do
+          let d ← Erlang.erlang.«-/2» (.integer n) w
+          let t ← Erlang.skew_list.«dup_tree/2» w x
+          Erlang.skew_list.«dup_spine/4» d w x (.cons (.tuple #[w, t]) acc))
+        (fun _ => do
+          let h ← Erlang.erlang.«div/2» w (.integer 2)
+          Erlang.skew_list.«dup_spine/4» (.integer n) h x acc) := by
+  rw [Erlang.skew_list.«dup_spine/4».eq_def]
+  split
+  · next heq => injection heq with h; exact absurd h hn
+  · rfl
+
+theorem dup_spine_encode (x : Lynx.Term) (n w : Nat) (acc : List (Nat × Tree Lynx.Term))
+    (hw : n = 0 ∨ (Perfect w ∧ n < 2 * w + 1)) :
+    Erlang.skew_list.«dup_spine/4» (.integer n) (.integer w) x (encodeSpine acc) =
+      .ok (encodeSpine (dupSpine x n w acc)) := by
+  by_cases hn : n = 0
+  · subst hn
+    rw [dupSpine, if_pos rfl]
+    exact dup_spine_zero _ _ _
+  · obtain ⟨hp, hlt⟩ := hw.resolve_left hn
+    have h1 := perfect_pos hp
+    rw [dup_spine_pos n (by omega)]
+    simp only [Lynx.Except.guard, Lynx.Except.tryWith, Erlang.erlang.«=</2_integers»]
+    by_cases hle : w ≤ n
+    · rw [if_pos (by omega)]
+      have hsub : (n : Int) - w = ((n - w : Nat) : Int) := by omega
+      simp only [Lynx.Term.true, bind, Except.bind, Erlang.erlang.«-/2_integers», hsub, dup_tree_encode x w hp]
+      rw [show Lynx.Term.cons (Lynx.Term.tuple #[Lynx.Term.integer ↑w, encodeTree (Tree.dupW w x)])
+          (encodeSpine acc) = encodeSpine ((w, Tree.dupW w x) :: acc) from rfl,
+        dup_spine_encode x (n - w) w _
+          (if h : n - w = 0 then Or.inl h else Or.inr ⟨hp, by omega⟩)]
+      conv => rhs; rw [dupSpine, if_neg hn, if_neg (by omega), if_pos hle]
+    · rw [if_neg (by omega)]
+      have hh := perfect_half hp (by omega)
+      have hodd := perfect_odd hp
+      have hd := Erlang.erlang.«div/2_nonneg» (w : Int) 2 (by omega) (by decide)
+      rw [natCast_div2] at hd
+      simp only [Lynx.Term.false, bind, Except.bind, hd]
+      rw [dup_spine_encode x n (w / 2) acc (Or.inr ⟨hh, by omega⟩)]
+      conv => rhs; rw [dupSpine, if_neg hn, if_neg (by omega), if_neg hle]
+      rfl
+termination_by 2 * n + w
+decreasing_by all_goals omega
+
+theorem duplicate_refines (n x : Lynx.Term) :
+    Erlang.skew_list.«duplicate/2» n x =
+      match n with
+      | .integer k => if 0 ≤ k then .ok (encode (SkewList.duplicate k.toNat x)) else .error fcError
+      | _ => .error fcError := by
+  cases n with
+  | integer k =>
+    by_cases hk : 0 ≤ k
+    · obtain ⟨j, rfl⟩ : ∃ j : Nat, k = j := ⟨k.toNat, by omega⟩
+      obtain ⟨hp, hlt⟩ := topSize_spec j 1 perfect_one
+      have hs := dup_spine_encode x j (topSize j 1) []
+        (if h : j = 0 then Or.inl h else Or.inr ⟨hp, hlt⟩)
+      simp only [show encodeSpine ([] : List (Nat × Tree Lynx.Term)) = Lynx.Term.nil from rfl] at hs
+      have ht : Erlang.skew_list.«top_size/2» (.integer j) (.integer 1) = .ok (.integer (topSize j 1)) :=
+        top_size_encode j 1
+      simp only [Erlang.skew_list.«duplicate/2», Lynx.Except.guard, Erlang.erlang.«>=/2_integers», hk, if_true,
+        Erlang.erlang.«and/2», Lynx.Term.true, bind, Except.bind, ht, hs]
+      simp [encode, SkewList.duplicate]
+    · simp [Erlang.skew_list.«duplicate/2», Lynx.Except.guard, Erlang.erlang.«>=/2_integers», hk,
+        Erlang.erlang.«and/2», Lynx.Term.true, Lynx.Term.false, bind, Except.bind]
+  | _ => simp [Erlang.skew_list.«duplicate/2»]
+
+theorem duplicate3_zero (x l : Lynx.Term) : Erlang.lists.«duplicate/3» (.integer 0) x l = .ok l := by
+  rw [Erlang.lists.«duplicate/3».eq_def]; rfl
+
+theorem duplicate3_pos (n : Int) (hn : n ≠ 0) (x l : Lynx.Term) :
+    Erlang.lists.«duplicate/3» (.integer n) x l =
+      (do
+        let d ← Erlang.erlang.«-/2» (.integer n) (.integer 1)
+        Erlang.lists.«duplicate/3» d x (.cons x l)) := by
+  rw [Erlang.lists.«duplicate/3».eq_def]
+  split
+  · next heq => injection heq with h; exact absurd h hn
+  · rfl
+
+theorem duplicate3_link (x : Lynx.Term) : ∀ (k : Nat) (acc : List Lynx.Term),
+    Erlang.lists.«duplicate/3» (.integer k) x (encodeList acc) = .ok (encodeList (List.replicate k x ++ acc))
+  | 0, acc => duplicate3_zero _ _
+  | k + 1, acc => by
+    rw [duplicate3_pos _ (by omega)]
+    have hk : ((k + 1 : Nat) : Int) - 1 = (k : Int) := by omega
+    simp only [bind, Except.bind, Erlang.erlang.«-/2_integers», hk]
+    rw [show Lynx.Term.cons x (encodeList acc) = encodeList (x :: acc) from rfl, duplicate3_link x k (x :: acc)]
+    simp [List.replicate_succ', List.append_assoc]
+
+theorem duplicate_link (n x : Lynx.Term) :
+    Erlang.lists.«duplicate/2» n x =
+      match n with
+      | .integer k => if 0 ≤ k then .ok (encodeList (List.replicate k.toNat x)) else .error fcError
+      | _ => .error fcError := by
+  cases n with
+  | integer k =>
+    by_cases hk : 0 ≤ k
+    · obtain ⟨j, rfl⟩ : ∃ j : Nat, k = j := ⟨k.toNat, by omega⟩
+      have := duplicate3_link x j []
+      simp only [List.append_nil, show encodeList [] = Lynx.Term.nil from rfl] at this
+      simp [Erlang.lists.«duplicate/2», Lynx.Except.guard, Erlang.erlang.«>=/2_integers», hk,
+        Erlang.erlang.«and/2», Lynx.Term.true, bind, Except.bind, this]
+    · simp [Erlang.lists.«duplicate/2», Lynx.Except.guard, Erlang.erlang.«>=/2_integers», hk,
+        Erlang.erlang.«and/2», Lynx.Term.true, Lynx.Term.false, bind, Except.bind]
+  | _ => simp [Erlang.lists.«duplicate/2»]
+
 end SkewProofs

@@ -268,3 +268,15 @@ slicing_test_() ->
             ?_assertError(badarg, skew_list:split(21, S)),
             ?_assertError(badarg, skew_list:split(-1, S))
         ].
+
+duplicate_test_() ->
+    [
+        ?_assertEqual(skew_list:from_list(lists:duplicate(N, x)), skew_list:duplicate(N, x))
+     || N <- lists:seq(0, 70)
+    ] ++
+        [
+            ?_assertError(function_clause, skew_list:duplicate(-1, x)),
+            ?_assertError(function_clause, skew_list:duplicate(1.0, x)),
+            %% Shared subtrees: a million copies take a few hundred words.
+            ?_assert(erts_debug:size(skew_list:duplicate(1000000, x)) < 1000)
+        ].

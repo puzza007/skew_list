@@ -4,6 +4,8 @@
 #   mix run verify.exs --allow-unpinned   # non-authoritative run on another OTP
 
 defmodule Verify do
+  import Lynx.Lean, only: [sigil_LEAN: 2]
+
   @root Path.expand("..", __DIR__)
   @here __DIR__
 
@@ -32,7 +34,8 @@ defmodule Verify do
     {:any, 2} => [:matches, :raises_like],
     {:sublist, 2} => [:matches, :raises_like, :preserves_valid],
     {:sublist, 3} => [:matches, :raises_like, :preserves_valid],
-    {:split, 2} => [:matches, :raises_like, :preserves_valid]
+    {:split, 2} => [:matches, :raises_like, :preserves_valid],
+    {:duplicate, 2} => [:matches, :raises_like, :preserves_valid]
   }
 
   # Layer 1 files, in load order, then the Layer 2 prelude.
@@ -57,7 +60,14 @@ defmodule Verify do
             @postludes,
             &Lynx.Lean.from_file!(Path.join([@here, "lynx_lean", &1 <> ".lean"]))
           ),
-        termination_suffixes: %{},
+        # Integer recursion Lean cannot see terminate: the proofs establish
+        # that each call in the laws' domain returns.
+        termination_suffixes: %{
+          {:skew_list, :top_size, 2} => ~LEAN"partial_fixpoint",
+          {:skew_list, :dup_spine, 4} => ~LEAN"partial_fixpoint",
+          {:skew_list, :dup_tree, 2} => ~LEAN"partial_fixpoint",
+          {:lists, :duplicate, 3} => ~LEAN"partial_fixpoint"
+        },
         cache: not ci?,
         debug_dir: Path.join(@here, "debug"),
         debug: if(System.get_env("LYNX_DEBUG_LEAN"), do: :lean, else: nil)

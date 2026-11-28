@@ -122,6 +122,12 @@ laws and functions up by the same name and arity.
     split_raises_like_lists_ensures/2,
     split_preserves_valid_requires/2,
     split_preserves_valid_ensures/2,
+    duplicate_matches_lists_requires/2,
+    duplicate_matches_lists_ensures/2,
+    duplicate_raises_like_lists_requires/2,
+    duplicate_raises_like_lists_ensures/2,
+    duplicate_preserves_valid_requires/2,
+    duplicate_preserves_valid_ensures/2,
     obs_samples_reachable_ensures/0,
     foldl_returns/3,
     foldl_finishes/3,
@@ -1016,6 +1022,68 @@ rcases SkewProofs.split_agrees m hv (.integer k) with ⟨j, m', hv', hl', hs, hl
 """
 ).
 
+-law(#{
+    name => {duplicate_matches_lists, [n, x]},
+    requires => duplicate_matches_lists_requires,
+    ensures => duplicate_matches_lists_ensures
+}).
+-proof(
+    ~"""
+simp only [«duplicate_matches_lists_requires/2», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+obtain ⟨hint, hge⟩ := requires
+cases n with
+| integer k =>
+  have hk : 0 ≤ k := by simpa using hge
+  have hs := SkewModel.SkewList.duplicate_spec k.toNat x
+  simp only [«duplicate_matches_lists_ensures/2», bind, Except.bind, SkewProofs.duplicate_refines,
+    SkewProofs.duplicate_link, if_pos hk, SkewProofs.elements_encode _ hs.1.1, hs.2]
+  exact Erlang.erlang.«=:=/2_self» _
+| _ => simp [Erlang.erlang.«is_integer/1»] at hint
+"""
+).
+
+-law(#{
+    name => {duplicate_raises_like_lists, [n, x]},
+    requires => duplicate_raises_like_lists_requires,
+    ensures => duplicate_raises_like_lists_ensures
+}).
+-proof(
+    ~"""
+cases n with
+| integer k =>
+  by_cases hk : 0 ≤ k
+  · have hs := SkewModel.SkewList.duplicate_spec k.toNat x
+    simp only [«duplicate_raises_like_lists_ensures/2», bind, Except.bind, SkewProofs.duplicate_refines,
+      SkewProofs.duplicate_link, if_pos hk, Lynx.Except.tryWith, SkewProofs.elements_encode _ hs.1.1, hs.2]
+    exact Erlang.erlang.«=:=/2_self» _
+  · simp only [«duplicate_raises_like_lists_ensures/2», bind, Except.bind, SkewProofs.duplicate_refines,
+      SkewProofs.duplicate_link, if_neg hk, Lynx.Except.tryWith]
+    exact Erlang.erlang.«=:=/2_self» _
+| _ =>
+  simp only [«duplicate_raises_like_lists_ensures/2», bind, Except.bind, SkewProofs.duplicate_refines,
+    SkewProofs.duplicate_link, Lynx.Except.tryWith]
+  exact Erlang.erlang.«=:=/2_self» _
+"""
+).
+
+-law(#{
+    name => {duplicate_preserves_valid, [n, x]},
+    requires => duplicate_preserves_valid_requires,
+    ensures => duplicate_preserves_valid_ensures
+}).
+-proof(
+    ~"""
+simp only [«duplicate_preserves_valid_requires/2», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+obtain ⟨hint, hge⟩ := requires
+cases n with
+| integer k =>
+  have hk : 0 ≤ k := by simpa using hge
+  simp only [«duplicate_preserves_valid_ensures/2», bind, Except.bind, SkewProofs.duplicate_refines, if_pos hk]
+  exact SkewProofs.is_valid_encode _ (SkewModel.SkewList.duplicate_spec k.toNat x).1
+| _ => simp [Erlang.erlang.«is_integer/1»] at hint
+"""
+).
+
 -law(#{name => {obs_samples_reachable, []}, ensures => obs_samples_reachable_ensures}).
 -proof(
     ~"""
@@ -1573,6 +1641,26 @@ split_preserves_valid_requires(N, S) -> valid_in_range0(N, S).
 split_preserves_valid_ensures(N, S) ->
     {P, Q} = skew_list:split(N, S),
     is_valid(P) andalso is_valid(Q).
+
+duplicate_matches_lists_requires(N, _X) -> is_integer(N) andalso N >= 0.
+duplicate_matches_lists_ensures(N, X) ->
+    elements(skew_list:duplicate(N, X)) =:= lists:duplicate(N, X).
+
+duplicate_raises_like_lists_requires(_N, _X) -> true.
+duplicate_raises_like_lists_ensures(N, X) ->
+    (try skew_list:duplicate(N, X) of
+        V -> {ok, elements(V)}
+    catch
+        C:R -> {C, R}
+    end) =:=
+        (try lists:duplicate(N, X) of
+            V -> {ok, V}
+        catch
+            C:R -> {C, R}
+        end).
+
+duplicate_preserves_valid_requires(N, _X) -> is_integer(N) andalso N >= 0.
+duplicate_preserves_valid_ensures(N, X) -> is_valid(skew_list:duplicate(N, X)).
 
 obs_samples_reachable_ensures() -> erlang:length(samples()) =:= 8.
 

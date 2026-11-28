@@ -35,7 +35,8 @@ order follows `lists`.
     any/2,
     sublist/2,
     sublist/3,
-    split/2
+    split/2,
+    duplicate/2
 ]).
 -export_type([skew_list/0, skew_list/1]).
 
@@ -459,6 +460,35 @@ take_tree(K, 1, X, Acc) ->
 take_tree(K, W, {X, L, R}, Acc) ->
     {K1, Acc1} = take_tree(K - 1, W div 2, L, [X | Acc]),
     take_tree(K1, W div 2, R, Acc1).
+
+-doc """
+Returns a skew list of `N` copies of `X`, as `lists:duplicate/2` does.
+O(log n) time and memory: equal subtrees are shared. Sending the result to
+another process or storing it in ETS copies it flat, at O(n).
+
+Raises `function_clause` when `N` is not an integer `>= 0`.
+""".
+-spec duplicate(non_neg_integer(), T) -> skew_list(T).
+duplicate(N, X) when is_integer(N), N >= 0 ->
+    #skew_list{len = N, trees = dup_spine(N, top_size(N, 1), X, [])}.
+
+%% The largest size 2^k - 1 that is at most N, for N >= 1.
+top_size(N, W) when 2 * W + 1 =< N -> top_size(N, 2 * W + 1);
+top_size(_N, W) -> W.
+
+%% Takes the largest size that fits, from the largest down. Sizes taken later
+%% are never larger, so consing each onto Acc leaves the smallest first, and
+%% only the last size can repeat: the canonical spine.
+dup_spine(0, _W, _X, Acc) -> Acc;
+dup_spine(N, W, X, Acc) when W =< N -> dup_spine(N - W, W, X, [{W, dup_tree(W, X)} | Acc]);
+dup_spine(N, W, X, Acc) -> dup_spine(N, W div 2, X, Acc).
+
+%% A complete tree of size W, its two subtrees shared.
+dup_tree(1, X) ->
+    X;
+dup_tree(W, X) ->
+    T = dup_tree(W div 2, X),
+    {X, T, T}.
 
 %% Builds from the end so every cons keeps the canonical shape.
 from_list_rev([], S) -> S;

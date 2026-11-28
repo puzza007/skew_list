@@ -284,6 +284,13 @@ prop_split_raises_like_lists() ->
 prop_split_preserves_valid() ->
     ?FORALL({N, S}, {slice_pos(), skew()}, law(split_preserves_valid, [N, S])).
 
+prop_duplicate_matches_lists() ->
+    ?FORALL({N, X}, {slice_pos(), elem()}, law(duplicate_matches_lists, [N, X])).
+prop_duplicate_raises_like_lists() ->
+    ?FORALL({N, X}, {slice_pos(), elem()}, pinned_law(duplicate_raises_like_lists, [N, X])).
+prop_duplicate_preserves_valid() ->
+    ?FORALL({N, X}, {slice_pos(), elem()}, law(duplicate_preserves_valid, [N, X])).
+
 prop_append_matches_lists() ->
     ?FORALL({S1, S2}, {skew(), skew()}, law(append_matches_lists, [S1, S2])).
 prop_append_preserves_valid() ->

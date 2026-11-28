@@ -20,6 +20,11 @@ exception value that changed on a pin bump.
 - `sublist/2`, `sublist/3` and `split/2`, O(taken + log n), with nine laws
   (`matches`, `raises_like` and `preserves_valid` each; the `sublist/3`
   laws end in `_at`).
+- `duplicate/2`, O(log n) time and memory by sharing equal subtrees, with
+  laws `duplicate_matches_lists`, `duplicate_raises_like_lists` and
+  `duplicate_preserves_valid`. The proofs show the greedy spine is the
+  canonical one. Its integer recursion, and that of `lists:duplicate/3`, is
+  translated with `partial_fixpoint`; the proofs show every call returns.
 
 ### Changed
 

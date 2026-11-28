@@ -68,6 +68,9 @@ order". It lives in `src/skew_list_laws.erl` and is reviewed like
 | `split_matches_lists` | valid `S`, integer `0 =< N =< length(S)`: `{elements(P), elements(Q)} =:= lists:split(N, elements(S))` | `split_agrees`, `split_link`, `split3_link` | U4 | 2026-11-28 | verified |
 | `split_raises_like_lists` | valid `S`, any `N`: both return the same parts or raise alike | as above | U4 | 2026-11-28 | verified |
 | `split_preserves_valid` | as `split_matches_lists`: both parts valid | `split_agrees`, `nthtail_spec` | U4 | 2026-11-28 | verified |
+| `duplicate_matches_lists` | integer `N >= 0`: `elements(duplicate(N, X)) =:= lists:duplicate(N, X)` | `duplicate_refines`, `duplicate_link`, `SkewList.duplicate_spec` (greedy spine is canonical) | U5 | 2026-11-28 | verified |
+| `duplicate_raises_like_lists` | any `N`, `X`: both return the same elements or raise alike | as above | U5 | 2026-11-28 | verified |
+| `duplicate_preserves_valid` | integer `N >= 0`: `is_valid(duplicate(N, X))` | `duplicate_refines`, `SkewList.duplicate_spec` | U5 | 2026-11-28 | verified |
 | `obs_samples_reachable` | `length(samples()) =:= 8`; puts the sample funs in the fun table | — | T3 | 2026-11-28 | verified |
 
 `ref_update/3` (trusted) first evaluates `lists:nth(N, L)`, then replaces
