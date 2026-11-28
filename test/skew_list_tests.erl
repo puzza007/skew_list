@@ -49,7 +49,8 @@ non_skew_input_test_() ->
         ?_assertError(function_clause, skew_list:nthtail(1, [a])),
         ?_assertError(function_clause, skew_list:reverse([a])),
         ?_assertError(function_clause, skew_list:append([a], skew_list:new())),
-        ?_assertError(function_clause, skew_list:append(skew_list:new(), [a]))
+        ?_assertError(function_clause, skew_list:append(skew_list:new(), [a])),
+        ?_assertError(function_clause, skew_list:foldl(fun(X, A) -> [X | A] end, [], [a]))
     ].
 
 %% CUJ 2: older versions stay valid.
@@ -123,4 +124,21 @@ append_test_() ->
             )
         )
      || N <- [0, 1, 3, 7, 15], M <- [0, 1, 2, 4, 15]
+    ].
+
+foldl_test_() ->
+    S = skew_list:from_list(lists:seq(1, 20)),
+    Cons = fun(X, A) -> [X | A] end,
+    [
+        ?_assertEqual(lists:reverse(lists:seq(1, 20)), skew_list:foldl(Cons, [], S)),
+        ?_assertEqual(acc, skew_list:foldl(Cons, acc, skew_list:new())),
+        %% Fun guard first, as lists:foldl/3: even on an empty list.
+        ?_assertError(function_clause, skew_list:foldl(not_a_fun, acc, skew_list:new())),
+        ?_assertError(function_clause, skew_list:foldl(fun(X) -> X end, acc, S)),
+        ?_assertError(
+            function_clause, skew_list:foldl(fun skew_list_laws:sample_id/1, acc, skew_list:new())
+        ),
+        ?_assertThrow({sample, 1}, skew_list:foldl(fun skew_list_laws:sample_throw2/2, acc, S)),
+        ?_assertError({sample, 1}, skew_list:foldl(fun skew_list_laws:sample_raise2/2, acc, S)),
+        ?_assertExit({sample, 1}, skew_list:foldl(fun skew_list_laws:sample_exit2/2, acc, S))
     ].

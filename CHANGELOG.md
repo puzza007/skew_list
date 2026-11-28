@@ -11,6 +11,9 @@ exception value that changed on a pin bump.
 
 - `reverse/1`, with laws `reverse_matches_lists` and `reverse_preserves_valid`.
 - `append/2`, with laws `append_matches_lists` and `append_preserves_valid`.
+- `foldl/3`, with laws `foldl_matches_lists` and `foldl_raises_like_lists`,
+  and the lemma `foldl_agrees`: for every deterministic fun, `foldl/3`
+  returns or raises exactly what `lists:foldl/3` does.
 
 ## [0.1.0] - 2026-11-28 (local, not published)
 

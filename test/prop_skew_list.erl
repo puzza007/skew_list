@@ -73,6 +73,66 @@ prop_from_list_raises_like_erlang() ->
         pinned_law(from_list_raises_like_erlang, [L])
     ).
 prop_from_list_preserves_valid() -> ?FORALL(L, list(elem()), law(from_list_preserves_valid, [L])).
+%% Funs for the higher-order laws: the samples Lynx proves over, plus
+%% generated pure closures and a non-fun.
+fun2() ->
+    oneof([
+        oneof([F || F <- skew_list_laws:samples(), is_function(F, 2)]),
+        ?LET(K, elem(), fun(X, A) -> {K, X, A} end),
+        ?LET(K, elem(), fun(X, A) -> [X, K | A] end),
+        ?LET(K, elem(), fun(X, A) ->
+            case X =:= K of
+                true -> throw(K);
+                false -> A
+            end
+        end),
+        fun(X) -> X end,
+        not_a_fun
+    ]).
+
+prop_foldl_matches_lists() ->
+    ?FORALL({F, Acc, S}, {fun2(), elem(), skew()}, law(foldl_matches_lists, [F, Acc, S])).
+prop_foldl_raises_like_lists() ->
+    ?FORALL(
+        {F, Acc, S}, {fun2(), elem(), skew()}, pinned_law(foldl_raises_like_lists, [F, Acc, S])
+    ).
+
+%% Call recording, backing the Order guarantee: an effectful F logs every call
+%% in the process dictionary and may stop at element K by raising. The trace and
+%% the outcome must equal those of the live lists function.
+recorder(Stop, Class) ->
+    fun(X, A) ->
+        put(trace, [{X, A} | get(trace)]),
+        case X =:= Stop of
+            true -> erlang:raise(Class, {stop, X}, []);
+            false -> {X, A}
+        end
+    end.
+
+traced(Run) ->
+    put(trace, []),
+    Out =
+        try Run() of
+            V -> {ok, V}
+        catch
+            C:R -> {C, R}
+        end,
+    {Out, lists:reverse(erase(trace))}.
+
+sized_seq() -> ?LET(N, range(0, 64), lists:seq(1, N)).
+
+prop_foldl_call_order() ->
+    ?FORALL(
+        {L, Stop, Class},
+        {sized_seq(), range(0, 65), oneof([error, throw, exit])},
+        begin
+            F = recorder(Stop, Class),
+            S = skew_list:from_list(L),
+            traced(fun() -> skew_list:foldl(F, start, S) end) =:=
+                traced(fun() -> lists:foldl(F, start, L) end)
+        end
+    ).
+
 prop_append_matches_lists() ->
     ?FORALL({S1, S2}, {skew(), skew()}, law(append_matches_lists, [S1, S2])).
 prop_append_preserves_valid() ->

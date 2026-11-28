@@ -60,6 +60,22 @@ laws and functions up by the same name and arity.
     valid_in_range0/2,
     obs_nth_1_is_hd_requires/1,
     obs_nth_1_is_hd_ensures/1,
+    foldl_matches_lists_requires/3,
+    foldl_matches_lists_ensures/3,
+    foldl_raises_like_lists_requires/3,
+    foldl_raises_like_lists_ensures/3,
+    obs_samples_reachable_ensures/0,
+    foldl_returns/3,
+    foldl_finishes/3,
+    samples/0,
+    sample_id/1,
+    sample_raise/1,
+    sample_throw/1,
+    sample_maybe/1,
+    sample_add/2,
+    sample_raise2/2,
+    sample_throw2/2,
+    sample_exit2/2,
     append_matches_lists_requires/2,
     append_matches_lists_ensures/2,
     append_preserves_valid_requires/2,
@@ -395,6 +411,70 @@ obtain ⟨m1, hv1, rfl⟩ := SkewProofs.is_valid_sound _ r1
 obtain ⟨m2, hv2, rfl⟩ := SkewProofs.is_valid_sound _ r2
 simp only [«append_preserves_valid_ensures/2», SkewProofs.append_refines _ _ hv1.1, bind, Except.bind]
 exact SkewProofs.is_valid_encode _ (SkewModel.SkewList.append_spec m1 hv2).1
+"""
+).
+
+-law(#{
+    name => {foldl_matches_lists, [f, acc, s]},
+    requires => foldl_matches_lists_requires,
+    ensures => foldl_matches_lists_ensures
+}).
+-proof(
+    ~"""
+obtain ⟨b, hb⟩ := requires
+refine ⟨b, fun depth hd => ?_⟩
+have r := hb depth hd
+simp only [Lynx.apply_eq] at r ⊢
+generalize Lynx.Dispatcher.ofTable Erlang.program.fun_table depth = D at r ⊢
+simp only [«foldl_matches_lists_requires/3», Lynx.Term.true] at r
+rw [Lynx.Except.andAlso_eq_true] at r
+obtain ⟨hv, hret⟩ := r
+obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ hv
+simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «foldl_returns/3»] at hret
+cases hl : Erlang.lists.«foldl/3» D f acc (SkewProofs.encodeList m.toList) with
+| ok v =>
+  simp only [«foldl_matches_lists_ensures/3», bind, Except.bind, SkewProofs.foldl_agrees D f acc m hm, hl,
+    SkewProofs.elements_encode _ hm.1]
+  exact Erlang.erlang.«=:=/2_self» _
+| error e =>
+  rw [hl] at hret
+  cases e <;> simp [Lynx.Except.tryWith, pure, Except.pure] at hret
+"""
+).
+
+-law(#{
+    name => {foldl_raises_like_lists, [f, acc, s]},
+    requires => foldl_raises_like_lists_requires,
+    ensures => foldl_raises_like_lists_ensures
+}).
+-proof(
+    ~"""
+obtain ⟨b, hb⟩ := requires
+refine ⟨b, fun depth hd => ?_⟩
+have r := hb depth hd
+simp only [Lynx.apply_eq] at r ⊢
+generalize Lynx.Dispatcher.ofTable Erlang.program.fun_table depth = D at r ⊢
+simp only [«foldl_raises_like_lists_requires/3», Lynx.Term.true] at r
+rw [Lynx.Except.andAlso_eq_true] at r
+obtain ⟨hv, hfin⟩ := r
+obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ hv
+simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1, «foldl_finishes/3»] at hfin
+simp only [«foldl_raises_like_lists_ensures/3», bind, Except.bind, SkewProofs.foldl_agrees D f acc m hm,
+  SkewProofs.elements_encode _ hm.1]
+cases hl : Erlang.lists.«foldl/3» D f acc (SkewProofs.encodeList m.toList) with
+| ok v => simp only [Lynx.Except.tryWith]; exact Erlang.erlang.«=:=/2_self» _
+| error e =>
+  rw [hl] at hfin
+  cases e with
+  | exhausted => simp [Lynx.Except.tryWith] at hfin
+  | _ => simp only [Lynx.Except.tryWith]; exact Erlang.erlang.«=:=/2_self» _
+"""
+).
+
+-law(#{name => {obs_samples_reachable, []}, ensures => obs_samples_reachable_ensures}).
+-proof(
+    ~"""
+rfl
 """
 ).
 
@@ -753,6 +833,27 @@ append_matches_lists_ensures(S1, S2) ->
 append_preserves_valid_requires(S1, S2) -> is_valid(S1) andalso is_valid(S2).
 append_preserves_valid_ensures(S1, S2) -> is_valid(skew_list:append(S1, S2)).
 
+foldl_matches_lists_requires(F, Acc, S) ->
+    is_valid(S) andalso foldl_returns(F, Acc, elements(S)).
+foldl_matches_lists_ensures(F, Acc, S) ->
+    skew_list:foldl(F, Acc, S) =:= lists:foldl(F, Acc, elements(S)).
+
+foldl_raises_like_lists_requires(F, Acc, S) ->
+    is_valid(S) andalso foldl_finishes(F, Acc, elements(S)).
+foldl_raises_like_lists_ensures(F, Acc, S) ->
+    (try skew_list:foldl(F, Acc, S) of
+        V -> {ok, V}
+    catch
+        C:R -> {C, R}
+    end) =:=
+        (try lists:foldl(F, Acc, elements(S)) of
+            V -> {ok, V}
+        catch
+            C:R -> {C, R}
+        end).
+
+obs_samples_reachable_ensures() -> erlang:length(samples()) =:= 8.
+
 equal_iff_elements_equal_requires(S1, S2) -> is_valid(S1) andalso is_valid(S2).
 equal_iff_elements_equal_ensures(S1, S2) -> (S1 =:= S2) =:= (elements(S1) =:= elements(S2)).
 
@@ -823,6 +924,50 @@ nthtail_raises_like_lists_ensures(N, S) ->
 
 nthtail_preserves_valid_requires(N, S) -> valid_in_range0(N, S).
 nthtail_preserves_valid_ensures(N, S) -> is_valid(skew_list:nthtail(N, S)).
+
+-doc """
+Oracle helper: whether `lists:foldl/3` returns on this input. Running out
+of Lynx depth escapes the `try`, so a law using it claims nothing then.
+""".
+foldl_returns(F, Acc, L) ->
+    try lists:foldl(F, Acc, L) of
+        _ -> true
+    catch
+        _:_ -> false
+    end.
+
+-doc "Oracle helper: whether `lists:foldl/3` returns or raises on this input.".
+foldl_finishes(F, Acc, L) ->
+    try lists:foldl(F, Acc, L) of
+        _ -> true
+    catch
+        _:_ -> true
+    end.
+
+-doc """
+The sample funs. Reaching this from a law puts them in Lynx's fun table, so
+the higher-order laws range over real funs. All are pure.
+""".
+samples() ->
+    [
+        fun sample_id/1,
+        fun sample_raise/1,
+        fun sample_throw/1,
+        fun sample_maybe/1,
+        fun sample_add/2,
+        fun sample_raise2/2,
+        fun sample_throw2/2,
+        fun sample_exit2/2
+    ].
+
+sample_id(X) -> X.
+sample_raise(X) -> erlang:error({sample, X}).
+sample_throw(X) -> throw({sample, X}).
+sample_maybe(_X) -> 'maybe'.
+sample_add(X, Acc) -> {X, Acc}.
+sample_raise2(X, _Acc) -> erlang:error({sample, X}).
+sample_throw2(X, _Acc) -> throw({sample, X}).
+sample_exit2(X, _Acc) -> exit({sample, X}).
 
 %% Trusted helpers. A maintainer reviews these before laws use them.
 

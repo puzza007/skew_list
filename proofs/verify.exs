@@ -21,12 +21,13 @@ defmodule Verify do
     {:to_list, 1} => [:matches],
     {:from_list, 1} => [:matches, :raises_like, :preserves_valid],
     {:reverse, 1} => [:matches, :preserves_valid],
-    {:append, 2} => [:matches, :preserves_valid]
+    {:append, 2} => [:matches, :preserves_valid],
+    {:foldl, 3} => [:matches, :raises_like]
   }
 
   # Layer 1 files, in load order, then the Layer 2 prelude.
-  @layer1 ~w(Tree Errors SkewList Oracles Ops Correct Sizes Valid Index Drop AppendReverse)
-  @postludes ~w(LawHelpers OracleLinks Refinement Equality)
+  @layer1 ~w(Tree Errors SkewList Oracles Ops Correct Sizes Valid Index Drop AppendReverse HigherOrder)
+  @postludes ~w(LawHelpers OracleLinks Refinement Equality HigherOrderLinks)
 
   def main(args) do
     unpinned? = "--allow-unpinned" in args
@@ -202,6 +203,22 @@ defmodule Verify do
     end
   end
 
+  # The fun table Lynx built for the laws program, read from its debug output.
+  # Every entry must be a sample fun; the higher-order laws range over these.
+  defp fun_table do
+    path = Path.join([@here, "debug", "Erlang", "program.lean"])
+
+    if File.exists?(path) do
+      ~r/Lynx\.Dispatcher\.find fun_table "([^"]+)" "([^"]+)" (\d+)/
+      |> Regex.scan(File.read!(path), capture: :all_but_first)
+      |> Enum.map(fn [m, f, a] -> "#{m}:#{f}/#{a}" end)
+      |> Enum.uniq()
+      |> Enum.sort()
+    else
+      []
+    end
+  end
+
   defp write_report(reports, pins, beam, unpinned?) do
     commit =
       case System.cmd("git", ["rev-parse", "HEAD"], cd: @root, stderr_to_stdout: true) do
@@ -226,6 +243,7 @@ defmodule Verify do
         |> elem(1)
         |> elem(1)
         |> Base.encode16(case: :lower),
+      fun_table: fun_table(),
       modules: Enum.map(reports, &Map.take(&1, [:module, :status, :cached, :time_ms, :theorems]))
     }
 
