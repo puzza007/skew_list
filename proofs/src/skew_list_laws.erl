@@ -134,6 +134,13 @@ laws and functions up by the same name and arity.
     zip_raises_like_lists_ensures/2,
     zip_preserves_valid_requires/2,
     zip_preserves_valid_ensures/2,
+    unzip_matches_lists_requires/1,
+    unzip_matches_lists_ensures/1,
+    unzip_raises_like_lists_requires/1,
+    unzip_raises_like_lists_ensures/1,
+    unzip_preserves_valid_requires/1,
+    unzip_preserves_valid_ensures/1,
+    all_pairs/1,
     obs_samples_reachable_ensures/0,
     foldl_returns/3,
     foldl_finishes/3,
@@ -1158,6 +1165,65 @@ rcases SkewProofs.zip_agrees m1 m2 hm1 hm2 with ⟨_, hz, hs, hl'⟩ | ⟨hs, _�
 """
 ).
 
+-law(#{
+    name => {unzip_matches_lists, [s]},
+    requires => unzip_matches_lists_requires,
+    ensures => unzip_matches_lists_ensures
+}).
+-proof(
+    ~"""
+simp only [«unzip_matches_lists_requires/1», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+obtain ⟨hv, hap⟩ := requires
+obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ hv
+simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1] at hap
+have hsome := SkewProofs.all_pairs_sound _ hap
+rcases SkewProofs.unzip_agrees m hm with ⟨as, bs, ps, va, vb, hps, ea, eb, hs, hl⟩ | ⟨hnone, _, _⟩
+· simp only [«unzip_matches_lists_ensures/1», bind, Except.bind, hs, hl, SkewProofs.elements_encode _ hm.1,
+    SkewProofs.elements_encode _ va.1, SkewProofs.elements_encode _ vb.1, ea, eb]
+  exact Erlang.erlang.«=:=/2_self» _
+· rw [hnone] at hsome; cases hsome
+"""
+).
+
+-law(#{
+    name => {unzip_raises_like_lists, [s]},
+    requires => unzip_raises_like_lists_requires,
+    ensures => unzip_raises_like_lists_ensures
+}).
+-proof(
+    ~"""
+simp only [«unzip_raises_like_lists_requires/1»] at requires
+obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ requires
+rcases SkewProofs.unzip_agrees m hm with ⟨as, bs, ps, va, vb, hps, ea, eb, hs, hl⟩ | ⟨_, hs, hl⟩
+· simp only [«unzip_raises_like_lists_ensures/1», bind, Except.bind, hs, hl, SkewProofs.elements_encode _ hm.1,
+    Lynx.Except.tryWith, SkewProofs.elements_encode _ va.1, SkewProofs.elements_encode _ vb.1, ea, eb]
+  exact Erlang.erlang.«=:=/2_self» _
+· simp only [«unzip_raises_like_lists_ensures/1», bind, Except.bind, hs, hl, SkewProofs.elements_encode _ hm.1,
+    Lynx.Except.tryWith]
+  exact Erlang.erlang.«=:=/2_self» _
+"""
+).
+
+-law(#{
+    name => {unzip_preserves_valid, [s]},
+    requires => unzip_preserves_valid_requires,
+    ensures => unzip_preserves_valid_ensures
+}).
+-proof(
+    ~"""
+simp only [«unzip_preserves_valid_requires/1», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+obtain ⟨hv, hap⟩ := requires
+obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ hv
+simp only [bind, Except.bind, SkewProofs.elements_encode _ hm.1] at hap
+have hsome := SkewProofs.all_pairs_sound _ hap
+rcases SkewProofs.unzip_agrees m hm with ⟨as, bs, ps, va, vb, hps, ea, eb, hs, hl⟩ | ⟨hnone, _, _⟩
+· simp only [«unzip_preserves_valid_ensures/1», bind, Except.bind, hs, SkewProofs.is_valid_encode _ va,
+    SkewProofs.is_valid_encode _ vb]
+  rfl
+· rw [hnone] at hsome; cases hsome
+"""
+).
+
 -law(#{name => {obs_samples_reachable, []}, ensures => obs_samples_reachable_ensures}).
 -proof(
     ~"""
@@ -1758,6 +1824,29 @@ zip_preserves_valid_requires(S1, S2) ->
     is_valid(S1) andalso is_valid(S2) andalso skew_list:length(S1) =:= skew_list:length(S2).
 zip_preserves_valid_ensures(S1, S2) -> is_valid(skew_list:zip(S1, S2)).
 
+unzip_matches_lists_requires(S) -> is_valid(S) andalso all_pairs(elements(S)).
+unzip_matches_lists_ensures(S) ->
+    {A, B} = skew_list:unzip(S),
+    {elements(A), elements(B)} =:= lists:unzip(elements(S)).
+
+unzip_raises_like_lists_requires(S) -> is_valid(S).
+unzip_raises_like_lists_ensures(S) ->
+    (try skew_list:unzip(S) of
+        {A, B} -> {ok, {elements(A), elements(B)}}
+    catch
+        C:R -> {C, R}
+    end) =:=
+        (try lists:unzip(elements(S)) of
+            V -> {ok, V}
+        catch
+            C:R -> {C, R}
+        end).
+
+unzip_preserves_valid_requires(S) -> is_valid(S) andalso all_pairs(elements(S)).
+unzip_preserves_valid_ensures(S) ->
+    {A, B} = skew_list:unzip(S),
+    is_valid(A) andalso is_valid(B).
+
 obs_samples_reachable_ensures() -> erlang:length(samples()) =:= 8.
 
 equal_iff_elements_equal_requires(S1, S2) -> is_valid(S1) andalso is_valid(S2).
@@ -1956,6 +2045,11 @@ sample_throw2(X, _Acc) -> throw({sample, X}).
 sample_exit2(X, _Acc) -> exit({sample, X}).
 
 %% Trusted helpers. A maintainer reviews these before laws use them.
+
+-doc "Whether every element of the plain list `L` is a 2-tuple.".
+all_pairs([]) -> true;
+all_pairs([{_, _} | Rest]) -> all_pairs(Rest);
+all_pairs([_ | _]) -> false.
 
 -doc "The elements of a skew list in order: the reference every results law compares against.".
 elements({skew_list, _Len, Trees}) -> elements_spine(Trees, []).

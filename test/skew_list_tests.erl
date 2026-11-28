@@ -290,3 +290,16 @@ zip_test_() ->
     end,
     [?_assert(Z(N)) || N <- lists:seq(0, 40)] ++
         [?_assertError(function_clause, skew_list:zip(skew_list:from_list([1]), skew_list:new()))].
+
+unzip_test_() ->
+    U = fun(N) ->
+        Ps = [{X, -X} || X <- lists:seq(1, N)],
+        {A, B} = skew_list:unzip(skew_list:from_list(Ps)),
+        {skew_list:to_list(A), skew_list:to_list(B)} =:= lists:unzip(Ps)
+    end,
+    [?_assert(U(N)) || N <- lists:seq(0, 40)] ++
+        [
+            ?_assertError(function_clause, skew_list:unzip(skew_list:from_list([{1, 2}, x]))),
+            %% A 3-tuple leaf whose first element is a pair is still not a pair.
+            ?_assertError(function_clause, skew_list:unzip(skew_list:from_list([{{1, 2}, a, b}])))
+        ].

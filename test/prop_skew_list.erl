@@ -303,6 +303,19 @@ prop_zip_raises_like_lists() ->
     ?FORALL({S1, S2}, zip_pair(), pinned_law(zip_raises_like_lists, [S1, S2])).
 prop_zip_preserves_valid() -> ?FORALL({S1, S2}, zip_pair(), law(zip_preserves_valid, [S1, S2])).
 
+%% Mostly skew lists of pairs, sometimes with a non-pair element.
+pairs_skew() ->
+    oneof([
+        ?LET(L, list({elem(), elem()}), skew_list:from_list(L)),
+        ?LET({L, X}, {list({elem(), elem()}), elem()}, skew_list:from_list(L ++ [X])),
+        skew()
+    ]).
+
+prop_unzip_matches_lists() -> ?FORALL(S, pairs_skew(), law(unzip_matches_lists, [S])).
+prop_unzip_raises_like_lists() ->
+    ?FORALL(S, pairs_skew(), pinned_law(unzip_raises_like_lists, [S])).
+prop_unzip_preserves_valid() -> ?FORALL(S, pairs_skew(), law(unzip_preserves_valid, [S])).
+
 prop_append_matches_lists() ->
     ?FORALL({S1, S2}, {skew(), skew()}, law(append_matches_lists, [S1, S2])).
 prop_append_preserves_valid() ->

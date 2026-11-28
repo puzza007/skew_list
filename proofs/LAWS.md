@@ -74,6 +74,9 @@ order". It lives in `src/skew_list_laws.erl` and is reviewed like
 | `zip_matches_lists` | valid `S1`, `S2` of equal length: `elements(zip(S1, S2)) =:= lists:zip(elements(S1), elements(S2))` | `zip_agrees`, `zip_refines`, `zip3_link`, `SkewList.same_sizes` | V1 | 2026-11-28 | verified |
 | `zip_raises_like_lists` | valid `S1`, `S2`: both return the same pairs or raise alike | as above | V1 | 2026-11-28 | verified |
 | `zip_preserves_valid` | as `zip_matches_lists`: `is_valid(zip(S1, S2))` | `SkewList.zipWith_spec` | V1 | 2026-11-28 | verified |
+| `unzip_matches_lists` | valid `S` of 2-tuples: `{elements(A), elements(B)} =:= lists:unzip(elements(S))` | `unzip_agrees`, `unzip_spine_encode`, `unzip3_link`, `unzipS_spec` | V2 | 2026-11-28 | verified |
+| `unzip_raises_like_lists` | valid `S`: both return the same parts or raise alike | as above | V2 | 2026-11-28 | verified |
+| `unzip_preserves_valid` | as `unzip_matches_lists`: both parts valid | `unzip_agrees` | V2 | 2026-11-28 | verified |
 | `obs_samples_reachable` | `length(samples()) =:= 8`; puts the sample funs in the fun table | — | T3 | 2026-11-28 | verified |
 
 `ref_update/3` (trusted) first evaluates `lists:nth(N, L)`, then replaces

@@ -11,6 +11,9 @@ exception value that changed on a pin bump.
 
 - `zip/2`, pairing trees directly (equal lengths have equal shapes), with
   laws `zip_matches_lists`, `zip_raises_like_lists` and `zip_preserves_valid`.
+- `unzip/1`, keeping both tree shapes, with laws `unzip_matches_lists`,
+  `unzip_raises_like_lists` and `unzip_preserves_valid`. A non-pair element
+  raises `function_clause`, as `lists:unzip/1` does.
 
 ### Changed
 

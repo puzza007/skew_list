@@ -37,7 +37,8 @@ order follows `lists`.
     sublist/3,
     split/2,
     duplicate/2,
-    zip/2
+    zip/2,
+    unzip/1
 ]).
 -export_type([skew_list/0, skew_list/1]).
 
@@ -511,6 +512,35 @@ zip_tree(1, X, Y) ->
     {X, Y};
 zip_tree(W, {X, L1, R1}, {Y, L2, R2}) ->
     {{X, Y}, zip_tree(W div 2, L1, L2), zip_tree(W div 2, R1, R2)}.
+
+-doc """
+Splits a skew list of pairs into the list of first and the list of second
+elements, as `lists:unzip/1` does. Both keep the tree shapes. O(n).
+
+Raises `function_clause` when an element is not a 2-tuple.
+""".
+-spec unzip(skew_list({A, B})) -> {skew_list(A), skew_list(B)}.
+unzip(#skew_list{len = N, trees = Trees}) ->
+    {As, Bs} = unzip_spine(Trees),
+    {#skew_list{len = N, trees = As}, #skew_list{len = N, trees = Bs}}.
+
+unzip_spine([]) ->
+    {[], []};
+unzip_spine([{W, T} | Rest]) ->
+    {A, B} = unzip_tree(W, T),
+    {As, Bs} = unzip_spine(Rest),
+    {[{W, A} | As], [{W, B} | Bs]}.
+
+unzip_tree(1, X) ->
+    unzip_pair(X);
+unzip_tree(W, {X, L, R}) ->
+    {A, B} = unzip_pair(X),
+    {L1, L2} = unzip_tree(W div 2, L),
+    {R1, R2} = unzip_tree(W div 2, R),
+    {{A, L1, R1}, {B, L2, R2}}.
+
+%% Raises function_clause for an element that is not a 2-tuple.
+unzip_pair({X, Y}) -> {X, Y}.
 
 %% Conses each element of the list onto S in turn, so the last element ends
 %% up first. Works on the bare spine and builds the record once.
