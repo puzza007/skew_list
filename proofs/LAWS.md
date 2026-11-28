@@ -71,6 +71,9 @@ order". It lives in `src/skew_list_laws.erl` and is reviewed like
 | `duplicate_matches_lists` | integer `N >= 0`: `elements(duplicate(N, X)) =:= lists:duplicate(N, X)` | `duplicate_refines`, `duplicate_link`, `SkewList.duplicate_spec` (greedy spine is canonical) | U5 | 2026-11-28 | verified |
 | `duplicate_raises_like_lists` | any `N`, `X`: both return the same elements or raise alike | as above | U5 | 2026-11-28 | verified |
 | `duplicate_preserves_valid` | integer `N >= 0`: `is_valid(duplicate(N, X))` | `duplicate_refines`, `SkewList.duplicate_spec` | U5 | 2026-11-28 | verified |
+| `zip_matches_lists` | valid `S1`, `S2` of equal length: `elements(zip(S1, S2)) =:= lists:zip(elements(S1), elements(S2))` | `zip_agrees`, `zip_refines`, `zip3_link`, `SkewList.same_sizes` | V1 | 2026-11-28 | verified |
+| `zip_raises_like_lists` | valid `S1`, `S2`: both return the same pairs or raise alike | as above | V1 | 2026-11-28 | verified |
+| `zip_preserves_valid` | as `zip_matches_lists`: `is_valid(zip(S1, S2))` | `SkewList.zipWith_spec` | V1 | 2026-11-28 | verified |
 | `obs_samples_reachable` | `length(samples()) =:= 8`; puts the sample funs in the fun table | — | T3 | 2026-11-28 | verified |
 
 `ref_update/3` (trusted) first evaluates `lists:nth(N, L)`, then replaces

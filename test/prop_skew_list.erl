@@ -291,6 +291,18 @@ prop_duplicate_raises_like_lists() ->
 prop_duplicate_preserves_valid() ->
     ?FORALL({N, X}, {slice_pos(), elem()}, law(duplicate_preserves_valid, [N, X])).
 
+%% Pairs of skew lists, half of them of equal length.
+zip_pair() ->
+    oneof([
+        {skew(), skew()},
+        ?LET(L, list(elem()), {skew_list:from_list(L), skew_list:from_list(lists:reverse(L))})
+    ]).
+
+prop_zip_matches_lists() -> ?FORALL({S1, S2}, zip_pair(), law(zip_matches_lists, [S1, S2])).
+prop_zip_raises_like_lists() ->
+    ?FORALL({S1, S2}, zip_pair(), pinned_law(zip_raises_like_lists, [S1, S2])).
+prop_zip_preserves_valid() -> ?FORALL({S1, S2}, zip_pair(), law(zip_preserves_valid, [S1, S2])).
+
 prop_append_matches_lists() ->
     ?FORALL({S1, S2}, {skew(), skew()}, law(append_matches_lists, [S1, S2])).
 prop_append_preserves_valid() ->

@@ -7,6 +7,17 @@ exception value that changed on a pin bump.
 
 ## [Unreleased]
 
+### Added
+
+- `zip/2`, pairing trees directly (equal lengths have equal shapes), with
+  laws `zip_matches_lists`, `zip_raises_like_lists` and `zip_preserves_valid`.
+
+### Changed
+
+- Rebuilding (`from_list`, `reverse`, `append`, `filter`, `sublist`,
+  `split`) conses onto the bare spine and builds the record once: `split`
+  is about 1.6x faster at 65k-1M elements.
+
 ## [0.3.0] - 2026-11-28 (local, not published)
 
 Verified on OTP 29.1.3, Elixir 1.20.5, Lynx `0126a98`, Lean 4.36.0;

@@ -36,7 +36,8 @@ order follows `lists`.
     sublist/2,
     sublist/3,
     split/2,
-    duplicate/2
+    duplicate/2,
+    zip/2
 ]).
 -export_type([skew_list/0, skew_list/1]).
 
@@ -491,6 +492,25 @@ dup_tree(1, X) ->
 dup_tree(W, X) ->
     T = dup_tree(W div 2, X),
     {X, T, T}.
+
+-doc """
+Pairs the elements of `S1` and `S2` position by position, as `lists:zip/2`
+does. Lists of equal length have the same tree shapes, so the trees are
+paired directly. O(n).
+
+Raises `function_clause` when the lengths differ.
+""".
+-spec zip(skew_list(A), skew_list(B)) -> skew_list({A, B}).
+zip(#skew_list{len = N, trees = As}, #skew_list{len = N, trees = Bs}) ->
+    #skew_list{len = N, trees = zip_spine(As, Bs)}.
+
+zip_spine([], []) -> [];
+zip_spine([{W, A} | As], [{W, B} | Bs]) -> [{W, zip_tree(W, A, B)} | zip_spine(As, Bs)].
+
+zip_tree(1, X, Y) ->
+    {X, Y};
+zip_tree(W, {X, L1, R1}, {Y, L2, R2}) ->
+    {{X, Y}, zip_tree(W div 2, L1, L2), zip_tree(W div 2, R1, R2)}.
 
 %% Conses each element of the list onto S in turn, so the last element ends
 %% up first. Works on the bare spine and builds the record once.

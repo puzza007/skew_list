@@ -128,6 +128,12 @@ laws and functions up by the same name and arity.
     duplicate_raises_like_lists_ensures/2,
     duplicate_preserves_valid_requires/2,
     duplicate_preserves_valid_ensures/2,
+    zip_matches_lists_requires/2,
+    zip_matches_lists_ensures/2,
+    zip_raises_like_lists_requires/2,
+    zip_raises_like_lists_ensures/2,
+    zip_preserves_valid_requires/2,
+    zip_preserves_valid_ensures/2,
     obs_samples_reachable_ensures/0,
     foldl_returns/3,
     foldl_finishes/3,
@@ -1084,6 +1090,74 @@ cases n with
 """
 ).
 
+-law(#{
+    name => {zip_matches_lists, [s1, s2]},
+    requires => zip_matches_lists_requires,
+    ensures => zip_matches_lists_ensures
+}).
+-proof(
+    ~"""
+simp only [«zip_matches_lists_requires/2», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+obtain ⟨hv1, hv2, hlen⟩ := requires
+obtain ⟨m1, hm1, rfl⟩ := SkewProofs.is_valid_sound _ hv1
+obtain ⟨m2, hm2, rfl⟩ := SkewProofs.is_valid_sound _ hv2
+have hl : m1.len = m2.len := by
+  simp only [SkewProofs.length_refines, bind, Except.bind, Erlang.erlang.«=:=/2_integers»] at hlen
+  by_cases h : (m1.len : Int) = m2.len
+  · omega
+  · simp [h] at hlen
+rcases SkewProofs.zip_agrees m1 m2 hm1 hm2 with ⟨_, hz, hs, hl'⟩ | ⟨hs, _⟩
+· simp only [«zip_matches_lists_ensures/2», bind, Except.bind, hs, hl', SkewProofs.elements_encode _ hz.1,
+    SkewProofs.elements_encode _ hm1.1, SkewProofs.elements_encode _ hm2.1]
+  exact Erlang.erlang.«=:=/2_self» _
+· rw [SkewProofs.zip_refines m1 m2 hm1 hm2, if_pos hl] at hs; cases hs
+"""
+).
+
+-law(#{
+    name => {zip_raises_like_lists, [s1, s2]},
+    requires => zip_raises_like_lists_requires,
+    ensures => zip_raises_like_lists_ensures
+}).
+-proof(
+    ~"""
+simp only [«zip_raises_like_lists_requires/2», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+obtain ⟨hv1, hv2⟩ := requires
+obtain ⟨m1, hm1, rfl⟩ := SkewProofs.is_valid_sound _ hv1
+obtain ⟨m2, hm2, rfl⟩ := SkewProofs.is_valid_sound _ hv2
+rcases SkewProofs.zip_agrees m1 m2 hm1 hm2 with ⟨_, hz, hs, hl'⟩ | ⟨hs, hl'⟩
+· simp only [«zip_raises_like_lists_ensures/2», bind, Except.bind, hs, hl', Lynx.Except.tryWith,
+    SkewProofs.elements_encode _ hz.1, SkewProofs.elements_encode _ hm1.1, SkewProofs.elements_encode _ hm2.1]
+  exact Erlang.erlang.«=:=/2_self» _
+· simp only [«zip_raises_like_lists_ensures/2», bind, Except.bind, hs, hl', Lynx.Except.tryWith,
+    SkewProofs.elements_encode _ hm1.1, SkewProofs.elements_encode _ hm2.1]
+  exact Erlang.erlang.«=:=/2_self» _
+"""
+).
+
+-law(#{
+    name => {zip_preserves_valid, [s1, s2]},
+    requires => zip_preserves_valid_requires,
+    ensures => zip_preserves_valid_ensures
+}).
+-proof(
+    ~"""
+simp only [«zip_preserves_valid_requires/2», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+obtain ⟨hv1, hv2, hlen⟩ := requires
+obtain ⟨m1, hm1, rfl⟩ := SkewProofs.is_valid_sound _ hv1
+obtain ⟨m2, hm2, rfl⟩ := SkewProofs.is_valid_sound _ hv2
+have hl : m1.len = m2.len := by
+  simp only [SkewProofs.length_refines, bind, Except.bind, Erlang.erlang.«=:=/2_integers»] at hlen
+  by_cases h : (m1.len : Int) = m2.len
+  · omega
+  · simp [h] at hlen
+rcases SkewProofs.zip_agrees m1 m2 hm1 hm2 with ⟨_, hz, hs, hl'⟩ | ⟨hs, _⟩
+· simp only [«zip_preserves_valid_ensures/2», bind, Except.bind, hs]
+  exact SkewProofs.is_valid_encode _ hz
+· rw [SkewProofs.zip_refines m1 m2 hm1 hm2, if_pos hl] at hs; cases hs
+"""
+).
+
 -law(#{name => {obs_samples_reachable, []}, ensures => obs_samples_reachable_ensures}).
 -proof(
     ~"""
@@ -1661,6 +1735,28 @@ duplicate_raises_like_lists_ensures(N, X) ->
 
 duplicate_preserves_valid_requires(N, _X) -> is_integer(N) andalso N >= 0.
 duplicate_preserves_valid_ensures(N, X) -> is_valid(skew_list:duplicate(N, X)).
+
+zip_matches_lists_requires(S1, S2) ->
+    is_valid(S1) andalso is_valid(S2) andalso skew_list:length(S1) =:= skew_list:length(S2).
+zip_matches_lists_ensures(S1, S2) ->
+    elements(skew_list:zip(S1, S2)) =:= lists:zip(elements(S1), elements(S2)).
+
+zip_raises_like_lists_requires(S1, S2) -> is_valid(S1) andalso is_valid(S2).
+zip_raises_like_lists_ensures(S1, S2) ->
+    (try skew_list:zip(S1, S2) of
+        V -> {ok, elements(V)}
+    catch
+        C:R -> {C, R}
+    end) =:=
+        (try lists:zip(elements(S1), elements(S2)) of
+            V -> {ok, V}
+        catch
+            C:R -> {C, R}
+        end).
+
+zip_preserves_valid_requires(S1, S2) ->
+    is_valid(S1) andalso is_valid(S2) andalso skew_list:length(S1) =:= skew_list:length(S2).
+zip_preserves_valid_ensures(S1, S2) -> is_valid(skew_list:zip(S1, S2)).
 
 obs_samples_reachable_ensures() -> erlang:length(samples()) =:= 8.
 

@@ -280,3 +280,13 @@ duplicate_test_() ->
             %% Shared subtrees: a million copies take a few hundred words.
             ?_assert(erts_debug:size(skew_list:duplicate(1000000, x)) < 1000)
         ].
+
+zip_test_() ->
+    Z = fun(N) ->
+        A = lists:seq(1, N),
+        B = [{b, X} || X <- A],
+        skew_list:to_list(skew_list:zip(skew_list:from_list(A), skew_list:from_list(B))) =:=
+            lists:zip(A, B)
+    end,
+    [?_assert(Z(N)) || N <- lists:seq(0, 40)] ++
+        [?_assertError(function_clause, skew_list:zip(skew_list:from_list([1]), skew_list:new()))].
