@@ -19,6 +19,10 @@ exception value that changed on a pin bump.
 - `map/2`, with laws `map_matches_lists`, `map_raises_like_lists` and
   `map_preserves_valid`, and the lemma `map_agrees` for every deterministic
   fun. `map` keeps the tree shapes.
+- `filter/2`, with laws `filter_matches_lists`, `filter_raises_like_lists` and
+  `filter_preserves_valid`, and the lemma `filter_agrees` for every
+  deterministic predicate. A non-boolean result raises `{bad_filter, V}`, as
+  `lists:filter/2` does on OTP 27.3.4.20.
 
 ## [0.1.0] - 2026-11-28 (local, not published)
 

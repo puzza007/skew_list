@@ -52,7 +52,8 @@ non_skew_input_test_() ->
         ?_assertError(function_clause, skew_list:append(skew_list:new(), [a])),
         ?_assertError(function_clause, skew_list:foldl(fun(X, A) -> [X | A] end, [], [a])),
         ?_assertError(function_clause, skew_list:foldr(fun(X, A) -> [X | A] end, [], [a])),
-        ?_assertError(function_clause, skew_list:map(fun(X) -> X end, [a]))
+        ?_assertError(function_clause, skew_list:map(fun(X) -> X end, [a])),
+        ?_assertError(function_clause, skew_list:filter(fun(X) -> X end, [a]))
     ].
 
 %% CUJ 2: older versions stay valid.
@@ -180,3 +181,19 @@ map_test_() ->
             ?_assertThrow({sample, 1}, skew_list:map(fun skew_list_laws:sample_throw/1, S)),
             ?_assertError({sample, 1}, skew_list:map(fun skew_list_laws:sample_raise/1, S))
         ].
+
+filter_test_() ->
+    S = skew_list:from_list(lists:seq(1, 20)),
+    Even = fun(X) -> X rem 2 =:= 0 end,
+    [
+        ?_assertEqual(skew_list:from_list(lists:seq(2, 20, 2)), skew_list:filter(Even, S)),
+        ?_assertEqual(skew_list:new(), skew_list:filter(fun(_) -> false end, S)),
+        ?_assertEqual(S, skew_list:filter(fun(_) -> true end, S)),
+        ?_assertError(function_clause, skew_list:filter(not_a_fun, skew_list:new())),
+        ?_assertError(function_clause, skew_list:filter(fun(X, _) -> X end, S)),
+        %% Pinned on OTP 27.3.4.20 (spike Q2).
+        ?_assertError(
+            {bad_filter, 'maybe'}, skew_list:filter(fun skew_list_laws:sample_maybe/1, S)
+        ),
+        ?_assertThrow({sample, 1}, skew_list:filter(fun skew_list_laws:sample_throw/1, S))
+    ].

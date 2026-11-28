@@ -319,4 +319,199 @@ theorem map_agrees (d : Lynx.Dispatcher) (f : Lynx.Term) (m : SkewList Lynx.Term
   · simp only [hf]
     exact Or.inr ⟨_, rfl, rfl⟩
 
+/-! ### filter
+
+`skew_list:filter/2` is a left fold that collects kept elements, last kept
+first, so it is modelled with `Tree.foldlM` and reuses `foldlM_order`. -/
+
+/-- What `filter_keep/3` and `lists:filter/2` do with a predicate result. -/
+def keepDecide (v : Lynx.Term) : Except Lynx.Exception Bool :=
+  match v with
+  | .atom "true" => .ok true
+  | .atom "false" => .ok false
+  | v => .error (.error (.tuple #[.atom "bad_filter", v]))
+
+theorem keepDecide_other (v : Lynx.Term) (h1 : v = .atom "true" → False) (h2 : v = .atom "false" → False) :
+    keepDecide v = .error (.error (.tuple #[.atom "bad_filter", v])) := by
+  unfold keepDecide
+  split
+  · exact (h1 rfl).elim
+  · exact (h2 rfl).elim
+  · rfl
+
+theorem filter_keep_eq (v x kept : Lynx.Term) :
+    Erlang.skew_list.«filter_keep/3» v x kept =
+      (do let b ← keepDecide v; pure (if b then Lynx.Term.cons x kept else kept)) := by
+  simp only [Erlang.skew_list.«filter_keep/3»]
+  split
+  · rfl
+  · rfl
+  · next _ h1 h2 => rw [keepDecide_other _ h1 h2]; rfl
+
+/-- One step of the kept-elements fold: call `P`, then keep or drop. -/
+def filterStep (d : Lynx.Dispatcher) (p : Lynx.Term) (x : Lynx.Term) (ks : List Lynx.Term) :
+    Except Lynx.Exception (List Lynx.Term) := do
+  let v ← call1 d p x
+  let b ← keepDecide v
+  pure (if b then x :: ks else ks)
+
+theorem filter_tree_encode (d : Lynx.Dispatcher) (p : Lynx.Term) :
+    ∀ (t : Tree Lynx.Term) (w : Nat) (ks : List Lynx.Term), t.Shaped w →
+      Erlang.skew_list.«filter_tree/4» d p (.integer w) (encodeTree t) (encodeList ks) =
+        encodeList <$> t.foldlM (filterStep d p) ks
+  | .leaf x, w, ks, h => by
+    rw [Tree.shaped_leaf] at h; subst h
+    rw [Erlang.skew_list.«filter_tree/4».eq_def]
+    simp [encodeTree, Tree.foldlM, filterStep, call1, filter_keep_eq]
+    cases Lynx.Dispatcher.pure d p #[x] with
+    | error e => rfl
+    | ok v =>
+      simp only [bind, Except.bind]
+      cases keepDecide v with
+      | error e => rfl
+      | ok b => cases b <;> rfl
+  | .node x l r, w, ks, h => by
+    have h' := h
+    rw [Tree.shaped_node] at h'
+    obtain ⟨h3, _, hl, hr⟩ := h'
+    have hw : (w : Int) ≠ 1 := by omega
+    rw [Erlang.skew_list.«filter_tree/4».eq_def]
+    simp only [encodeTree]
+    split
+    · rename_i heq; injection heq with h1; omega
+    · rename_i vx vl vr htup _
+      cases htup
+      rw [Erlang.erlang.«div/2_nonneg» _ _ (by omega) (by decide), natCast_div2]
+      simp only [bind, Except.bind, Tree.foldlM, filterStep, call1, filter_keep_eq]
+      cases Lynx.Dispatcher.pure d p #[x] with
+      | error e => rfl
+      | ok v =>
+        simp only []
+        cases keepDecide v with
+        | error e => rfl
+        | ok b =>
+          have hk : (if b then Lynx.Term.cons x (encodeList ks) else encodeList ks) =
+              encodeList (if b then x :: ks else ks) := by cases b <;> rfl
+          simp only [pure, Except.pure, hk]
+          rw [filter_tree_encode d p l (w / 2) _ hl]
+          cases l.foldlM (filterStep d p) (if b then x :: ks else ks) with
+          | error e => rfl
+          | ok ks2 => exact filter_tree_encode d p r (w / 2) ks2 hr
+    · rename_i _ hall; exact (hall _ _ _ rfl).elim
+
+theorem filter_spine_encode (d : Lynx.Dispatcher) (p : Lynx.Term) :
+    ∀ (ts : List (Nat × Tree Lynx.Term)) (ks : List Lynx.Term), (∀ q ∈ ts, q.2.Shaped q.1) →
+      Erlang.skew_list.«filter_spine/3» d p (encodeSpine ts) (encodeList ks) =
+        encodeList <$> ts.foldlM (fun a q => q.2.foldlM (filterStep d p) a) ks
+  | [], ks, _ => rfl
+  | (w, t) :: rest, ks, hs => by
+    rw [Erlang.skew_list.«filter_spine/3».eq_def]
+    simp only [encodeSpine, List.foldlM_cons, bind, Except.bind,
+      filter_tree_encode d p t w ks (hs (w, t) (by simp))]
+    cases t.foldlM (filterStep d p) ks with
+    | error e => rfl
+    | ok ks1 => exact filter_spine_encode d p rest ks1 (fun q hq => hs q (by simp [hq]))
+
+theorem filter_refines (d : Lynx.Dispatcher) (p : Lynx.Term) (m : SkewList Lynx.Term) (hv : m.Valid) :
+    Erlang.skew_list.«filter/2» d p (encode m) =
+      if isFun p 1 then (fun ks => encode (SkewList.consAll ks SkewList.new)) <$> m.foldlM (filterStep d p) []
+      else .error (.error (.atom "function_clause")) := by
+  have h1 : Erlang.erlang.«is_function/2» p (.integer 1) =
+      .ok (if isFun p 1 then Lynx.Term.true else Lynx.Term.false) := is_function_link p 1
+  simp only [Erlang.skew_list.«filter/2», encode, h1, Lynx.Except.guard, Lynx.Except.tryWith]
+  by_cases hf : isFun p 1
+  · have hs := filter_spine_encode d p m.trees [] hv.1
+    simp only [encodeList, encodeListOnto] at hs
+    simp only [hf, if_true, Lynx.Term.true, hs, SkewList.foldlM, bind, Except.bind, new_refines]
+    cases m.trees.foldlM (fun a q => q.2.foldlM (filterStep d p) a) [] with
+    | error e => rfl
+    | ok ks =>
+      have := from_list_rev_encode ks SkewList.new
+      simp only [Functor.map, Except.map]
+      rw [this]; rfl
+  · simp [hf, Lynx.Term.false]
+
+/-- `lists:filter/2`'s comprehension, on Lean lists. -/
+def filterL (d : Lynx.Dispatcher) (p : Lynx.Term) : List Lynx.Term → Except Lynx.Exception (List Lynx.Term)
+  | [] => .ok []
+  | x :: xs => do
+    let v ← call1 d p x
+    let b ← keepDecide v
+    if b then do
+      let r ← filterL d p xs
+      pure (x :: r)
+    else filterL d p xs
+
+theorem filter_lc_link (d : Lynx.Dispatcher) (p : Lynx.Term) :
+    ∀ (xs : List Lynx.Term),
+      Erlang.lists.«-filter/2-lc$^0/1-/2» d (encodeList xs) p = encodeList <$> filterL d p xs
+  | [] => rfl
+  | x :: xs => by
+    have ih := filter_lc_link d p xs
+    simp only [encodeList] at ih
+    rw [Erlang.lists.«-filter/2-lc$^0/1-/2».eq_def]
+    simp only [encodeList, encodeListOnto, filterL, call1, bind, Except.bind]
+    cases Lynx.Dispatcher.pure d p #[x] with
+    | error e => rfl
+    | ok v =>
+      simp only []
+      split
+      · simp only [keepDecide, ih]
+        cases filterL d p xs <;> rfl
+      · simp [keepDecide, ih]
+      · next _ h1 h2 => rw [keepDecide_other _ h1 h2]; rfl
+
+theorem filter_link (d : Lynx.Dispatcher) (p : Lynx.Term) (xs : List Lynx.Term) :
+    Erlang.lists.«filter/2» d p (encodeList xs) =
+      if isFun p 1 then encodeList <$> filterL d p xs
+      else .error (.error (.atom "function_clause")) := by
+  have h1 : Erlang.erlang.«is_function/2» p (.integer 1) =
+      .ok (if isFun p 1 then Lynx.Term.true else Lynx.Term.false) := is_function_link p 1
+  simp only [Erlang.lists.«filter/2», h1, Lynx.Except.guard, Lynx.Except.tryWith]
+  by_cases hf : isFun p 1
+  · simp [hf, Lynx.Term.true, filter_lc_link d p xs]
+  · simp [hf, Lynx.Term.false]
+
+theorem foldl_filterL (d : Lynx.Dispatcher) (p : Lynx.Term) :
+    ∀ (xs ks : List Lynx.Term),
+      xs.foldlM (fun a x => filterStep d p x a) ks = (fun r => r.reverse ++ ks) <$> filterL d p xs
+  | [], ks => rfl
+  | x :: xs, ks => by
+    simp only [List.foldlM_cons, filterStep, filterL, bind, Except.bind]
+    cases call1 d p x with
+    | error e => rfl
+    | ok v =>
+      simp only []
+      cases keepDecide v with
+      | error e => rfl
+      | ok b =>
+        have ih1 := foldl_filterL d p xs ks
+        have ih2 := foldl_filterL d p xs (x :: ks)
+        simp only [filterStep, bind, Except.bind, pure, Except.pure] at ih1 ih2
+        cases b
+        · simp only [pure, Except.pure, Bool.false_eq_true, if_false]
+          exact ih1
+        · simp only [pure, Except.pure, if_true]
+          rw [ih2]
+          cases filterL d p xs <;> simp [Functor.map, Except.map]
+
+/-- The skew filter and `lists:filter/2` either both return the same kept
+elements (the skew result is `fromList` of them, so valid) or both raise the
+same exception. -/
+theorem filter_agrees (d : Lynx.Dispatcher) (p : Lynx.Term) (m : SkewList Lynx.Term) (hv : m.Valid) :
+    (∃ r, Erlang.skew_list.«filter/2» d p (encode m) = .ok (encode (SkewList.fromList r)) ∧
+        Erlang.lists.«filter/2» d p (encodeList m.toList) = .ok (encodeList r)) ∨
+      (∃ e, Erlang.skew_list.«filter/2» d p (encode m) = .error e ∧
+        Erlang.lists.«filter/2» d p (encodeList m.toList) = .error e) := by
+  rw [filter_refines d p m hv, filter_link]
+  by_cases hf : isFun p 1
+  · simp only [hf, if_true, SkewList.foldlM_order, foldl_filterL]
+    cases filterL d p m.toList with
+    | ok r =>
+      refine Or.inl ⟨r, ?_, rfl⟩
+      simp only [Functor.map, Except.map, List.append_nil, SkewList.consAll_eq_foldr, SkewList.fromList]
+    | error e => exact Or.inr ⟨e, rfl, rfl⟩
+  · simp only [hf]
+    exact Or.inr ⟨_, rfl, rfl⟩
+
 end SkewProofs

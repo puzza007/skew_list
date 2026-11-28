@@ -27,7 +27,8 @@ order follows `lists`.
     append/2,
     foldl/3,
     foldr/3,
-    map/2
+    map/2,
+    filter/2
 ]).
 -export_type([skew_list/0, skew_list/1]).
 
@@ -304,6 +305,44 @@ map_tree(F, W, {X, L, R}) ->
     L1 = map_tree(F, Half, L),
     R1 = map_tree(F, Half, R),
     {Y, L1, R1}.
+
+-doc """
+Returns a skew list holding the elements `X` of `S` for which `Pred(X)` is
+`true`, in order, as `lists:filter/2` does, calling `Pred` from the first
+element to the last. O(n) calls to `Pred`.
+
+Raises `function_clause` when `Pred` is not a fun of arity 1, even for an
+empty list, and `{bad_filter, V}` when `Pred` returns a non-boolean `V`. An
+exception raised by `Pred` passes through unchanged.
+""".
+-spec filter(fun((T) -> boolean()), skew_list(T)) -> skew_list(T).
+filter(Pred, #skew_list{len = _Len, trees = Trees}) when is_function(Pred, 1) ->
+    Kept = filter_spine(Pred, Trees, []),
+    from_list_rev(Kept, new());
+filter(_Pred, #skew_list{len = _Len, trees = _Trees}) ->
+    erlang:error(function_clause).
+
+%% Kept holds the kept elements, last kept first.
+filter_spine(_Pred, [], Kept) ->
+    Kept;
+filter_spine(Pred, [{W, T} | Rest], Kept) ->
+    Kept1 = filter_tree(Pred, W, T, Kept),
+    filter_spine(Pred, Rest, Kept1).
+
+%% Root, then left, then right.
+filter_tree(Pred, 1, X, Kept) ->
+    B = Pred(X),
+    filter_keep(B, X, Kept);
+filter_tree(Pred, W, {X, L, R}, Kept) ->
+    Half = W div 2,
+    B = Pred(X),
+    Kept1 = filter_keep(B, X, Kept),
+    Kept2 = filter_tree(Pred, Half, L, Kept1),
+    filter_tree(Pred, Half, R, Kept2).
+
+filter_keep(true, X, Kept) -> [X | Kept];
+filter_keep(false, _X, Kept) -> Kept;
+filter_keep(V, _X, _Kept) -> erlang:error({bad_filter, V}).
 
 %% Builds from the end so every cons keeps the canonical shape.
 from_list_rev([], S) -> S;

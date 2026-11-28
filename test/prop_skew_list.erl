@@ -125,6 +125,20 @@ prop_map_raises_like_lists() ->
 prop_map_preserves_valid() ->
     ?FORALL({F, S}, {fun1(), skew()}, law(map_preserves_valid, [F, S])).
 
+pred() ->
+    oneof([
+        fun1(),
+        ?LET(K, elem(), fun(X) -> X > K end),
+        fun erlang:is_integer/1
+    ]).
+
+prop_filter_matches_lists() ->
+    ?FORALL({F, S}, {pred(), skew()}, law(filter_matches_lists, [F, S])).
+prop_filter_raises_like_lists() ->
+    ?FORALL({F, S}, {pred(), skew()}, pinned_law(filter_raises_like_lists, [F, S])).
+prop_filter_preserves_valid() ->
+    ?FORALL({F, S}, {pred(), skew()}, law(filter_preserves_valid, [F, S])).
+
 %% Call recording, backing the Order guarantee: an effectful F logs every call
 %% in the process dictionary and may stop at element K by raising. The trace and
 %% the outcome must equal those of the live lists function.
@@ -186,6 +200,30 @@ prop_map_call_order() ->
             S = skew_list:from_list(L),
             Skew = fun() -> skew_list:to_list(skew_list:map(F, S)) end,
             traced(Skew) =:= traced(fun() -> lists:map(F, L) end)
+        end
+    ).
+
+%% Records each call; keeps multiples of 3, raises at Stop, or returns a
+%% non-boolean at Stop when Class is bad.
+recorder_pred(Stop, Class) ->
+    fun(X) ->
+        put(trace, [X | get(trace)]),
+        case {X =:= Stop, Class} of
+            {true, bad} -> 'maybe';
+            {true, _} -> erlang:raise(Class, {stop, X}, []);
+            {false, _} -> X rem 3 =:= 0
+        end
+    end.
+
+prop_filter_call_order() ->
+    ?FORALL(
+        {L, Stop, Class},
+        {sized_seq(), range(0, 65), oneof([error, throw, exit, bad])},
+        begin
+            F = recorder_pred(Stop, Class),
+            S = skew_list:from_list(L),
+            Skew = fun() -> skew_list:to_list(skew_list:filter(F, S)) end,
+            traced(Skew) =:= traced(fun() -> lists:filter(F, L) end)
         end
     ).
 
