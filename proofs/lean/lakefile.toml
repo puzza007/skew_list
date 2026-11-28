@@ -1,0 +1,6 @@
+name = "SkewModel"
+defaultTargets = ["SkewModel"]
+
+[[lean_lib]]
+name = "SkewModel"
+globs = ["SkewModel.+"]

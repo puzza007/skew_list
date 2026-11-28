@@ -1,0 +1,21 @@
+# Install with `pipx install pre-commit && pre-commit install`.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+  - repo: local
+    hooks:
+      - id: erlfmt
+        name: erlfmt
+        entry: rebar3 fmt --check
+        language: system
+        pass_filenames: false
+        files: \.(erl|hrl|config)$
+      - id: mix-format
+        name: mix format (proofs)
+        entry: bash -c 'cd proofs && mix format --check-formatted'
+        language: system
+        pass_filenames: false
+        files: ^proofs/.*\.exs?$

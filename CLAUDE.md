@@ -1,0 +1,27 @@
+# skew_list
+
+Okasaki's skew binary random-access list for Erlang, with Lynx laws proved
+in Lean. Design: `docs/designs/skew_list.md`; spike results:
+`docs/designs/skew_list_spike.md`.
+
+## Commands
+
+Toolchain: `mise install` (versions in `.tool-versions`).
+
+- Build: `rebar3 compile`
+- Tests: `rebar3 do eunit --cover, proper --cover, cover --min_coverage=95`
+- Lint: `rebar3 xref`, `rebar3 dialyzer`, `rebar3 fmt --check`
+- Lean model: `cd proofs/lean && lake build`
+- Proofs: `cd proofs && mix run verify.exs`
+
+## Rules
+
+- No export reaches `main` without verified laws (`verify.exs` checks coverage).
+- No `lists` calls in `src/skew_list.erl`.
+- Tree helpers always take the size `W` next to the tree.
+- Never compile `src/skew_list.erl` from `proofs/`; `verify.exs` proves rebar3's `.beam`.
+- Law names differ from predicate names (`<law>_ensures`, `<law>_requires`), and
+  all `-law`/`-proof` attributes come before the first function.
+- Law statements need a maintainer's approval in `proofs/LAWS.md`.
+- Never write a literal `erlang:hd([])`; bind the empty list in the pattern
+  (a literal call is a compiler warning, and warnings are errors).

@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
+
+jobs:
+  runtime:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        otp: ["27.3.4.20", "28.5.0.9", "29.1.2"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: ${{ matrix.otp }}
+          rebar3-version: "3.28.0"
+          version-type: strict
+      - run: rebar3 compile
+      - run: rebar3 xref
+      - run: rebar3 dialyzer
+      - run: rebar3 fmt --check
+      - run: rebar3 eunit --cover
+      - run: rebar3 proper --cover -n 10000
+      - run: rebar3 cover --min_coverage=95
+
+  proofs:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: erlef/setup-beam@v1
+        with:
+          version-file: .tool-versions
+          version-type: strict
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: proofs/lean
+          auto-config: "false"
+          build: "false"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.elan
+            proofs/deps
+            proofs/_build
+            !proofs/_build/dev/lynx
+            proofs/lean/.lake
+          key: proofs-${{ hashFiles('.tool-versions', 'proofs/mix.lock', 'proofs/lean-toolchain') }}
+      - run: lake build
+        working-directory: proofs/lean
+      - run: mix deps.get && mix format --check-formatted && mix run verify.exs
+        working-directory: proofs
+        env:
+          CI: "true"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verification-report
+          path: proofs/_build/verification_report.json
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: proofs-debug
+          path: proofs/debug/
+
+  # Weekly, not required: how the newest OTP would fare before a pin bump.
+  latest-otp:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: latest
+          elixir-version: latest
+          rebar3-version: latest
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: proofs/lean
+          auto-config: "false"
+          build: "false"
+      - run: rebar3 do compile, eunit, proper -n 10000
+      - run: mix deps.get && mix run verify.exs --allow-unpinned
+        working-directory: proofs
+        env:
+          CI: "true"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: latest-otp-report
+          path: proofs/_build/verification_report.json

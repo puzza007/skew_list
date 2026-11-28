@@ -1,0 +1,19 @@
+# Build output
+_build/
+proofs/_build/
+proofs/deps/
+proofs/lean/.lake/
+proofs/debug/
+doc/
+erl_crash.dump
+
+# Local only
+.claude/settings.local.json
+spike/
+
+# Local design history (not committed)
+concepts_brief.md
+research_notes.md
+design_draft.md
+*_report.md
+hex_random_access_list.json
