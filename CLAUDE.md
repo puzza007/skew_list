@@ -44,5 +44,9 @@ affected `_build/*/plugins/<name>` or `_build/test/lib/<name>` and rebuild.
 - Law names differ from predicate names (`<law>_ensures`, `<law>_requires`), and
   all `-law`/`-proof` attributes come before the first function.
 - Law statements need a maintainer's approval in `proofs/LAWS.md`.
+- Every export needs a `-doc` with a `## Examples` shell session, and a
+  `-doc #{group => ...}` (Building, Reading, Slicing, Transforming or
+  Folding). EUnit fails on an undocumented export and, on OTP 29, runs every
+  example with `ct_doctest`.
 - Never write a literal `erlang:hd([])`; bind the empty list in the pattern
   (a literal call is a compiler warning, and warnings are errors).

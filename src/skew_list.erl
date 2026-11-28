@@ -4,8 +4,8 @@ Okasaki's skew binary random-access list.
 
 A persistent sequence with O(1) worst-case `cons`, `hd` and `tl`, and
 O(log n) `nth`, `update` and `nthtail`. Positions are 1-based and argument
-order follows `lists`, and each function returns or raises what the matching
-plain-list operation does.
+order follows `lists`. On skew lists, each function returns or raises what
+the `lists` or `erlang` function its docs name does, on the pinned OTP release.
 
 ## Examples
 

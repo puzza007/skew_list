@@ -321,13 +321,21 @@ mapfold_test_() ->
         ?_assertError({badmatch, 'maybe'}, skew_list:mapfoldr(fun(_, _) -> 'maybe' end, 0, S))
     ].
 
-%% Runs every example in the module's docs. ct_doctest ships with
-%% common_test from OTP 29; older releases skip this test. missing_tests
-%% set to [] also fails if an exported function has no example.
+%% Every export has docs, and ct_doctest runs every example in them;
+%% missing_tests set to [] fails if a documented function has no example.
+%% ct_doctest ships with common_test from OTP 29, so older releases skip
+%% the examples, and a 29+ install without common_test fails.
 doctest_test_() ->
-    case code:ensure_loaded(ct_doctest) of
-        {module, ct_doctest} ->
-            ?_assertEqual(ok, ct_doctest:module(skew_list, [{missing_tests, []}]));
-        _ ->
-            []
+    Docs = [{N, A} || {{function, N, A}, _, _, D, _} <- docs(), is_map(D)],
+    Exports = [E || {N, _} = E <- skew_list:module_info(exports), N =/= module_info],
+    Undocumented = ?_assertEqual([], Exports -- Docs),
+    case list_to_integer(erlang:system_info(otp_release)) >= 29 of
+        true ->
+            [Undocumented, ?_assertEqual(ok, ct_doctest:module(skew_list, [{missing_tests, []}]))];
+        false ->
+            [Undocumented]
     end.
+
+docs() ->
+    {ok, {docs_v1, _, _, _, _, _, Docs}} = code:get_doc(skew_list),
+    Docs.
