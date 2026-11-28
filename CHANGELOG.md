@@ -7,6 +7,21 @@ exception value that changed on a pin bump.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-29
+
+The first published release. The API is stable: the 31 exports and their
+laws are those of 0.5.0, and later releases follow semantic versioning.
+
+Verified on OTP 29.1.3, Elixir 1.20.5, Lynx `0126a98`, Lean 4.36.0;
+`skew_list.beam` MD5 `6a761aaf2d4f962af6b5df765f86dbbe`. 73 laws.
+
+### Changed
+
+- `append/2` is documented as O(length(S1)) in both of its branches.
+- The README is shorter; the full benchmark tables are in `bench/RESULTS.md`,
+  and the docs and package include it and `proofs/LAWS.md`.
+- The proofs build without Lean warnings.
+
 ## [0.5.0] - 2026-11-29 (local, not published)
 
 Verified on OTP 29.1.3, Elixir 1.20.5, Lynx `0126a98`, Lean 4.36.0;

@@ -1,10 +1,10 @@
 {application, skew_list, [
     {description, "Okasaki skew binary random-access list with verified lists-compatible laws"},
-    {vsn, "0.5.0"},
+    {vsn, "1.0.0"},
     {registered, []},
     {applications, [kernel, stdlib]},
     {env, []},
     {licenses, ["MIT"]},
-    {links, []},
+    {links, [{"GitHub", "https://github.com/puzza007/skew_list"}]},
     {files, ["src", "rebar.config", "README.md", "CHANGELOG.md", "LICENSE", "proofs/LAWS.md", "bench/RESULTS.md"]}
 ]}.

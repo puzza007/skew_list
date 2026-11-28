@@ -6,7 +6,7 @@ with O(1) worst-case `cons`, `hd` and `tl`, and O(log n) `nth`, `update` and
 export has laws comparing it with the plain-list operation, proved in Lean 4
 with [Lynx](https://github.com/josevalim/lynx).
 
-Status: 0.5.0, local and unpublished; 31 exports, 73 proved laws.
+Status: 1.0.0, stable API; 31 exports, 73 proved laws.
 
 ## Why
 
