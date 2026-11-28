@@ -428,4 +428,366 @@ theorem any_agrees (d : Lynx.Dispatcher) (f : Lynx.Term) (m : SkewList Lynx.Term
     Erlang.skew_list.«any/2» d f (encode m) = Erlang.lists.«any/2» d f (encodeList m.toList) := by
   rw [any_refines d f m hv, any_link, SkewList.anyM_order]
 
+/-! ### sublist and split -/
+
+/-- The state the prefix walk returns after a list of elements. -/
+abbrev takeL (xs : List Lynx.Term) (k : Nat) (acc : List Lynx.Term) : Nat × List Lynx.Term :=
+  xs.foldl (fun st x => takeStep x st) (k, acc)
+
+theorem take_tree_encode : ∀ (t : Tree Lynx.Term) (w k : Nat) (acc : List Lynx.Term), t.Shaped w →
+    Erlang.skew_list.«take_tree/4» (.integer k) (.integer w) (encodeTree t) (encodeList acc) =
+      .ok (.tuple #[.integer ((takeL t.toList k acc).1 : Nat), encodeList (takeL t.toList k acc).2])
+  | t, w, 0, acc, _ => by
+    rw [Erlang.skew_list.«take_tree/4».eq_def]
+    simp [takeL, foldl_takeStep]
+  | .leaf x, w, k + 1, acc, h => by
+    rw [Tree.shaped_leaf] at h; subst h
+    rw [Erlang.skew_list.«take_tree/4».eq_def]
+    simp only [encodeTree]
+    split
+    · next heq => injection heq with h1; omega
+    · simp [takeL, Tree.toList, takeStep, encodeList, encodeListOnto]
+    all_goals exact (‹Lynx.Term.integer ((1 : Nat) : Int) = Lynx.Term.integer 1 → False› rfl).elim
+  | .node x l r, w, k + 1, acc, h => by
+    have h' := h
+    rw [Tree.shaped_node] at h'
+    obtain ⟨h3, _, hl, hr⟩ := h'
+    rw [Erlang.skew_list.«take_tree/4».eq_def]
+    simp only [encodeTree]
+    split
+    · next heq => injection heq with h1; omega
+    · next _ _ _ heq _ => injection heq with h1; omega
+    · next _ _ _ vx vl vr htup _ _ =>
+      cases htup
+      have hd := Erlang.erlang.«div/2_nonneg» (w : Int) 2 (by omega) (by decide)
+      rw [natCast_div2] at hd
+      have hk : ((k + 1 : Nat) : Int) - 1 = (k : Int) := by omega
+      have hcons : Lynx.Term.cons x (encodeList acc) = encodeList (x :: acc) := rfl
+      simp only [bind, Except.bind, Erlang.erlang.«-/2_integers», hk, hd, hcons,
+        take_tree_encode l (w / 2) k (x :: acc) hl]
+      rw [take_tree_encode r (w / 2) _ _ hr]
+      simp only [takeL, Tree.toList, List.foldl_cons, List.foldl_append]
+      rfl
+    · exact (‹∀ (vX vL vR : Lynx.Term), Lynx.Term.tuple #[x, encodeTree l, encodeTree r] =
+          Lynx.Term.tuple ⟨[vX, vL, vR]⟩ → False› _ _ _ rfl).elim
+
+theorem take_trees_encode : ∀ (ts : List (Nat × Tree Lynx.Term)) (k : Nat) (acc : List Lynx.Term),
+    (∀ p ∈ ts, p.2.Shaped p.1) →
+    Erlang.skew_list.«take_trees/3» (.integer k) (encodeSpine ts) (encodeList acc) =
+      .ok (encodeList (takeL (ts.flatMap (fun p => p.2.toList)) k acc).2)
+  | ts, 0, acc, _ => by
+    rw [Erlang.skew_list.«take_trees/3».eq_def]
+    simp [takeL, foldl_takeStep]
+  | [], k + 1, acc, _ => by
+    rw [Erlang.skew_list.«take_trees/3».eq_def]
+    simp only [encodeSpine]
+    rfl
+  | (w, t) :: rest, k + 1, acc, hs => by
+    rw [Erlang.skew_list.«take_trees/3».eq_def]
+    simp only [encodeSpine, take_tree_encode t w (k + 1) acc (hs (w, t) (by simp)), bind, Except.bind]
+    rw [take_trees_encode rest _ _ (fun p hp => hs p (by simp [hp]))]
+    simp only [takeL, List.flatMap_cons, List.foldl_append]
+
+/-- The prefix `skew_list:sublist/2` and `split/2` collect, last first. -/
+theorem take_encode (m : SkewList Lynx.Term) (hv : m.Valid) (k : Nat) :
+    Erlang.skew_list.«take_trees/3» (.integer k) (encodeSpine m.trees) .nil =
+      .ok (encodeList (m.toList.take k).reverse) := by
+  have := take_trees_encode m.trees k [] hv.1
+  simp only [takeL, foldl_takeStep, List.append_nil] at this
+  exact this
+
+/-- `from_list_rev/2` of the reversed prefix, onto an empty skew list. -/
+theorem prefix_encode (m : SkewList Lynx.Term) (hv : m.Valid) (k : Nat) :
+    (do
+        let a ← Erlang.skew_list.«take_trees/3» (.integer k) (encodeSpine m.trees) .nil
+        let b ← Erlang.skew_list.«new/0»
+        Erlang.skew_list.«from_list_rev/2» a b) =
+      .ok (encode (SkewList.fromList (m.toList.take k))) := by
+  simp only [take_encode m hv k, bind, Except.bind, new_refines, from_list_rev_encode]
+  rw [show List.foldl (fun s x => SkewList.cons x s) SkewList.new (m.toList.take k).reverse =
+      SkewList.consAll (m.toList.take k).reverse SkewList.new from rfl, SkewList.consAll_eq_foldr]
+  rfl
+
+/-- `lists:sublist/2`'s result on Lean lists. -/
+def sub2 (xs : List Lynx.Term) (l : Lynx.Term) : Except Lynx.Exception (List Lynx.Term) :=
+  match l with
+  | .integer n => if 0 ≤ n then .ok (xs.take n.toNat) else .error fcError
+  | _ => .error fcError
+
+theorem sublist2_refines (m : SkewList Lynx.Term) (hv : m.Valid) (l : Lynx.Term) :
+    Erlang.skew_list.«sublist/2» (encode m) l = (fun r => encode (SkewList.fromList r)) <$> sub2 m.toList l := by
+  cases l with
+  | integer n =>
+    by_cases hn : 0 ≤ n
+    · obtain ⟨k, rfl⟩ : ∃ k : Nat, n = k := ⟨n.toNat, by omega⟩
+      have hp := prefix_encode m hv k
+      simp only [Erlang.skew_list.«sublist/2», encode, Lynx.Except.guard, Erlang.erlang.«>=/2_integers»,
+        bind, Except.bind] at hp ⊢
+      simp [hn, Erlang.erlang.«and/2», Lynx.Term.true, sub2, hp, Functor.map, Except.map]
+    · simp [Erlang.skew_list.«sublist/2», encode, Lynx.Except.guard, Erlang.erlang.«>=/2_integers», hn,
+        Erlang.erlang.«and/2», Lynx.Term.true, Lynx.Term.false, sub2, bind, Except.bind, Functor.map,
+        Except.map]
+  | _ => simp [Erlang.skew_list.«sublist/2», encode, sub2, Functor.map, Except.map]
+
+theorem sublist_2_link : ∀ (xs : List Lynx.Term) (n : Int),
+    Erlang.lists.«sublist_2/2» (encodeList xs) (.integer n) = encodeList <$> sub2 xs (.integer n)
+  | [], n => by
+    rw [Erlang.lists.«sublist_2/2».eq_def]
+    by_cases h0 : n = 0
+    · subst h0; simp [encodeList, encodeListOnto, sub2, Functor.map, Except.map]
+    · by_cases hp : 0 < n
+      · simp [encodeList, encodeListOnto, sub2, h0, Lynx.Except.guard, Erlang.erlang.«is_list/1»,
+          Erlang.erlang.«>/2_integers», hp, Erlang.erlang.«and/2», Lynx.Term.true, bind, Except.bind,
+          Functor.map, Except.map, show (0 : Int) ≤ n by omega]
+      · simp [encodeList, encodeListOnto, sub2, h0, Lynx.Except.guard, Erlang.erlang.«is_list/1»,
+          Erlang.erlang.«>/2_integers», hp, Erlang.erlang.«and/2», Lynx.Term.true, Lynx.Term.false,
+          bind, Except.bind, Functor.map, Except.map, show ¬ (0 : Int) ≤ n by omega]
+  | x :: xs, n => by
+    have ih := sublist_2_link xs (n - 1)
+    simp only [encodeList] at ih
+    rw [Erlang.lists.«sublist_2/2».eq_def]
+    by_cases hp : 0 < n
+    · simp only [encodeList, encodeListOnto, Lynx.Except.guard, Erlang.erlang.«>/2_integers», hp, if_true,
+        Lynx.Term.true, bind, Except.bind, Erlang.erlang.«-/2_integers», ih]
+      simp only [sub2, show (0 : Int) ≤ n - 1 by omega, show (0 : Int) ≤ n by omega, if_true, Functor.map,
+        Except.map]
+      rw [show n.toNat = (n - 1).toNat + 1 by omega, List.take_succ_cons]
+      rfl
+    · by_cases h0 : n = 0
+      · subst h0
+        simp [encodeList, encodeListOnto, Lynx.Except.guard, Erlang.erlang.«>/2_integers», Lynx.Term.false,
+          sub2, Functor.map, Except.map]
+      · simp [encodeList, encodeListOnto, Lynx.Except.guard, Erlang.erlang.«>/2_integers», hp, h0,
+          Lynx.Term.false, Lynx.Term.true, Erlang.erlang.«is_list/1», Erlang.erlang.«and/2», sub2, bind,
+          Except.bind, Functor.map, Except.map, show ¬ (0 : Int) ≤ n by omega]
+
+theorem is_list_encodeList (xs : List Lynx.Term) :
+    Erlang.erlang.«is_list/1» (encodeList xs) = .ok Lynx.Term.true := by
+  cases xs <;> rfl
+
+theorem sublist2_link (xs : List Lynx.Term) (l : Lynx.Term) :
+    Erlang.lists.«sublist/2» (encodeList xs) l = encodeList <$> sub2 xs l := by
+  cases l with
+  | integer n =>
+    simp only [Erlang.lists.«sublist/2», is_list_encodeList, Lynx.Except.guard, bind, Except.bind,
+      Erlang.erlang.«and/2», Lynx.Term.true]
+    exact sublist_2_link xs n
+  | _ => simp [Erlang.lists.«sublist/2», sub2, Functor.map, Except.map]
+
+/-- Both sides return lists with the same elements (the skew one canonical),
+or both raise the same exception. -/
+theorem sub_agrees (xs : List Lynx.Term) (e : Except Lynx.Exception (List Lynx.Term))
+    (skew lists : Except Lynx.Exception Lynx.Term)
+    (hs : skew = (fun r => encode (SkewList.fromList r)) <$> e) (hl : lists = encodeList <$> e) :
+    (∃ r, skew = .ok (encode (SkewList.fromList r)) ∧ lists = .ok (encodeList r)) ∨
+      (∃ x, skew = .error x ∧ lists = .error x) := by
+  subst hs hl
+  cases e with
+  | ok r => exact Or.inl ⟨r, rfl, rfl⟩
+  | error x => exact Or.inr ⟨x, rfl, rfl⟩
+
+/-- `lists:sublist/3`'s result on Lean lists. -/
+def sub3 (xs : List Lynx.Term) (s l : Lynx.Term) : Except Lynx.Exception (List Lynx.Term) :=
+  match s with
+  | .integer s =>
+    if 1 ≤ s then (if (xs.length : Int) < s - 1 then .ok [] else sub2 (xs.drop (s - 1).toNat) l)
+    else .error fcError
+  | _ => .error fcError
+
+theorem sublist3_refines (m : SkewList Lynx.Term) (hv : m.Valid) (s l : Lynx.Term) :
+    Erlang.skew_list.«sublist/3» (encode m) s l = (fun r => encode (SkewList.fromList r)) <$> sub3 m.toList s l := by
+  have hlen := SkewList.length_correct hv
+  cases s with
+  | integer s =>
+    by_cases hs : 1 ≤ s
+    · simp only [Erlang.skew_list.«sublist/3», encode, Lynx.Except.guard, Erlang.erlang.«>=/2_integers», hs,
+        if_true, Erlang.erlang.«and/2», Lynx.Term.true, bind, Except.bind, Erlang.erlang.«-/2_integers»]
+      simp only [Erlang.skew_list.«sublist_from/3», Lynx.Except.guard, Erlang.erlang.«>/2_integers», sub3, hs,
+        if_true]
+      by_cases hp : (m.toList.length : Int) < s - 1
+      · rw [if_pos (show (m.len : Int) < s - 1 by omega), if_pos hp]
+        rfl
+      · rw [if_neg (show ¬ (m.len : Int) < s - 1 by omega), if_neg hp]
+        obtain ⟨m', hm', hv', hl'⟩ := SkewList.nthtail_spec hv (n := s - 1) (by omega) (by omega)
+        have ht := nthtail_refines (.integer (s - 1)) m hv
+        simp only [hm', Except.map, Except.mapError] at ht
+        simp only [Lynx.Term.false]
+        rw [show Lynx.Term.tuple #[Lynx.Term.atom "skew_list", Lynx.Term.integer ↑m.len, encodeSpine m.trees] =
+          encode m from rfl, ht]
+        simp [sublist2_refines m' hv' l, hl', bind, Except.bind]
+        rfl
+    · simp [Erlang.skew_list.«sublist/3», encode, Lynx.Except.guard, Erlang.erlang.«>=/2_integers», hs,
+        Erlang.erlang.«and/2», Lynx.Term.true, Lynx.Term.false, sub3, bind, Except.bind, Functor.map, Except.map]
+  | _ => simp [Erlang.skew_list.«sublist/3», encode, sub3, Functor.map, Except.map]
+
+theorem is_list_nil : Erlang.erlang.«is_list/1» Lynx.Term.nil = .ok Lynx.Term.true := rfl
+
+theorem is_list_cons (x t : Lynx.Term) : Erlang.erlang.«is_list/1» (.cons x t) = .ok Lynx.Term.true := rfl
+
+theorem sublist3_link : ∀ (xs : List Lynx.Term) (s l : Lynx.Term),
+    Erlang.lists.«sublist/3» (encodeList xs) s l = encodeList <$> sub3 xs s l := by
+  intro xs s l
+  induction xs generalizing s with
+  | nil =>
+    cases s with
+    | integer s =>
+      by_cases h1 : s = 1
+      · subst h1
+        cases l with
+        | integer n =>
+          have hs2 := sublist2_link [] (.integer n)
+          simp only [encodeList, encodeListOnto] at hs2
+          by_cases hn : 0 ≤ n
+          · simp [Erlang.lists.«sublist/3», hs2, Lynx.Except.guard, Lynx.Except.tryWith, is_list_nil, is_list_cons, Erlang.erlang.«>=/2_integers», Erlang.erlang.«and/2», Lynx.Term.true, Lynx.Term.false, sub3, sub2, bind, Except.bind, Functor.map, Except.map, encodeList, encodeListOnto, hn]
+          · simp [Erlang.lists.«sublist/3», Lynx.Except.guard, Lynx.Except.tryWith, is_list_nil, is_list_cons, Erlang.erlang.«>=/2_integers», Erlang.erlang.«and/2», Lynx.Term.true, Lynx.Term.false, sub3, sub2, bind, Except.bind, Functor.map, Except.map, encodeList, encodeListOnto, hn]
+        | _ => simp [Erlang.lists.«sublist/3», Lynx.Except.guard, Lynx.Except.tryWith, is_list_nil, is_list_cons, Erlang.erlang.«>=/2_integers», Erlang.erlang.«and/2», Lynx.Term.true, Lynx.Term.false, sub3, sub2, bind, Except.bind, Functor.map, Except.map, encodeList, encodeListOnto]
+      · by_cases h2 : 2 ≤ s
+        · simp [Erlang.lists.«sublist/3», Lynx.Except.guard, Lynx.Except.tryWith, is_list_nil, is_list_cons, Erlang.erlang.«>=/2_integers», Erlang.erlang.«and/2», Lynx.Term.true, Lynx.Term.false, sub3, sub2, bind, Except.bind, Functor.map, Except.map, encodeList, encodeListOnto, h1, h2, show (1 : Int) ≤ s by omega, show (1 : Int) < s by omega]
+        · simp [Erlang.lists.«sublist/3», Lynx.Except.guard, Lynx.Except.tryWith, is_list_nil, is_list_cons, Erlang.erlang.«>=/2_integers», Erlang.erlang.«and/2», Lynx.Term.true, Lynx.Term.false, sub3, sub2, bind, Except.bind, Functor.map, Except.map, encodeList, encodeListOnto, h1, h2, show ¬ (1 : Int) ≤ s by omega]
+    | _ => simp [Erlang.lists.«sublist/3», sub3, Functor.map, Except.map, encodeList, encodeListOnto]
+  | cons x xs ih =>
+    have h0 : ¬ ((xs.length : Int) + 1 < 0) := by omega
+    cases s with
+    | integer s =>
+      by_cases h1 : s = 1
+      · subst h1
+        cases l with
+        | integer n =>
+          have hs2 := sublist2_link (x :: xs) (.integer n)
+          simp only [encodeList, encodeListOnto] at hs2
+          by_cases hn : 0 ≤ n
+          · simp [Erlang.lists.«sublist/3», hs2, Lynx.Except.guard, Lynx.Except.tryWith, is_list_nil, is_list_cons, Erlang.erlang.«>=/2_integers», Erlang.erlang.«and/2», Lynx.Term.true, Lynx.Term.false, sub3, sub2, bind, Except.bind, Functor.map, Except.map, encodeList, encodeListOnto, hn, h0]
+          · simp [Erlang.lists.«sublist/3», Lynx.Except.guard, Lynx.Except.tryWith, is_list_nil, is_list_cons, Erlang.erlang.«>=/2_integers», Erlang.erlang.«and/2», Lynx.Term.true, Lynx.Term.false, sub3, sub2, bind, Except.bind, Functor.map, Except.map, encodeList, encodeListOnto, hn, h0]
+        | _ => simp [Erlang.lists.«sublist/3», Lynx.Except.guard, Lynx.Except.tryWith, is_list_nil, is_list_cons, Erlang.erlang.«>=/2_integers», Erlang.erlang.«and/2», Lynx.Term.true, Lynx.Term.false, sub3, sub2, bind, Except.bind, Functor.map, Except.map, encodeList, encodeListOnto, h0]
+      · by_cases h2 : 2 ≤ s
+        · have := ih (.integer (s - 1))
+          simp only [encodeList] at this
+          rw [Erlang.lists.«sublist/3».eq_def]
+          simp only [encodeList, encodeListOnto]
+          split
+          · next heq => injection heq with h; exact absurd h h1
+          · simp only [Lynx.Except.guard, Erlang.erlang.«>=/2_integers», h2, if_true, Erlang.erlang.«and/2»,
+              Lynx.Term.true, bind, Except.bind, Erlang.erlang.«-/2_integers», this]
+            simp only [sub3, show (1 : Int) ≤ s - 1 by omega, show (1 : Int) ≤ s by omega, if_true,
+              List.length_cons]
+            by_cases hp : (xs.length : Int) < s - 1 - 1
+            · rw [if_pos hp, if_pos (show ((xs.length + 1 : Nat) : Int) < s - 1 by omega)]
+              rfl
+            · rw [if_neg hp, if_neg (show ¬ ((xs.length + 1 : Nat) : Int) < s - 1 by omega),
+                show (s - 1).toNat = (s - 1 - 1).toNat + 1 by omega, List.drop_succ_cons]
+              rfl
+        · simp [Erlang.lists.«sublist/3», Lynx.Except.guard, Lynx.Except.tryWith, is_list_nil, is_list_cons, Erlang.erlang.«>=/2_integers», Erlang.erlang.«and/2», Lynx.Term.true, Lynx.Term.false, sub3, sub2, bind, Except.bind, Functor.map, Except.map, encodeList, encodeListOnto, h1, h2, show ¬ (1 : Int) ≤ s by omega]
+    | _ => simp [Erlang.lists.«sublist/3», sub3, Functor.map, Except.map, encodeList, encodeListOnto]
+
+theorem split3_link : ∀ (xs : List Lynx.Term) (k : Nat) (r : List Lynx.Term),
+    Erlang.lists.«split/3» (.integer k) (encodeList xs) (encodeList r) =
+      if k ≤ xs.length then .ok (.tuple #[encodeList (r.reverse ++ xs.take k), encodeList (xs.drop k)])
+      else .ok (.atom "badarg")
+  | xs, 0, r => by
+    rw [Erlang.lists.«split/3».eq_def]
+    have := lists_reverse2_encode r .nil
+    simp only [show encodeListOnto r.reverse .nil = encodeList r.reverse from rfl] at this
+    simp [this, bind, Except.bind]
+  | [], k + 1, r => by
+    rw [if_neg (by simp), Erlang.lists.«split/3».eq_def]
+    simp only [encodeList, encodeListOnto]
+    rfl
+  | x :: xs, k + 1, r => by
+    have ih := split3_link xs k (x :: r)
+    simp only [encodeList, encodeListOnto] at ih
+    have hk : ((k + 1 : Nat) : Int) - 1 = (k : Int) := by omega
+    by_cases hl : k ≤ xs.length
+    · rw [if_pos (by simp; omega), Erlang.lists.«split/3».eq_def]
+      simp only [encodeList, encodeListOnto]
+      simp only [bind, Except.bind, Erlang.erlang.«-/2_integers», hk, ih, if_pos hl]
+      simp [List.take_succ_cons, List.drop_succ_cons, encodeListOnto_append, encodeListOnto]
+    · rw [if_neg (by simp; omega), Erlang.lists.«split/3».eq_def]
+      simp only [encodeList, encodeListOnto]
+      simp only [bind, Except.bind, Erlang.erlang.«-/2_integers», hk, ih, if_neg hl]
+
+theorem split_link (n : Lynx.Term) (xs : List Lynx.Term) :
+    Erlang.lists.«split/2» n (encodeList xs) =
+      match n with
+      | .integer k =>
+        if 0 ≤ k ∧ k ≤ xs.length then
+          .ok (.tuple #[encodeList (xs.take k.toNat), encodeList (xs.drop k.toNat)])
+        else .error (.error (.atom "badarg"))
+      | _ => .error (.error (.atom "badarg")) := by
+  cases n with
+  | integer k =>
+    by_cases hk : 0 ≤ k
+    · obtain ⟨j, rfl⟩ : ∃ j : Nat, k = j := ⟨k.toNat, by omega⟩
+      have h3 := split3_link xs j []
+      simp only [List.reverse_nil, List.nil_append, show encodeList [] = Lynx.Term.nil from rfl] at h3
+      simp only [Erlang.lists.«split/2», Lynx.Except.guard, Lynx.Except.tryWith, Erlang.erlang.«>=/2_integers»,
+        is_list_encodeList, Erlang.erlang.«and/2», Lynx.Term.true, bind, Except.bind, h3]
+      by_cases hl : j ≤ xs.length
+      · simp [hl, Int.toNat_natCast]
+      · simp [hl, Erlang.erlang.«error/2», show ¬ ((j : Int) ≤ xs.length) by omega]
+    · simp [Erlang.lists.«split/2», Lynx.Except.guard, Lynx.Except.tryWith, Erlang.erlang.«>=/2_integers», hk,
+        is_list_encodeList, Erlang.erlang.«and/2», Lynx.Term.true, Lynx.Term.false, bind, Except.bind,
+        Erlang.erlang.«error/2»]
+  | _ => simp [Erlang.lists.«split/2», Erlang.erlang.«error/2»]
+
+/-- `split/2` on both sides: the same prefix and suffix elements (both skew
+results valid), or both raise `badarg`. -/
+theorem split_agrees (m : SkewList Lynx.Term) (hv : m.Valid) (n : Lynx.Term) :
+    (∃ k : Nat, ∃ m' : SkewList Lynx.Term, m'.Valid ∧ m'.toList = m.toList.drop k ∧
+        Erlang.skew_list.«split/2» n (encode m) =
+          .ok (.tuple #[encode (SkewList.fromList (m.toList.take k)), encode m']) ∧
+        Erlang.lists.«split/2» n (encodeList m.toList) =
+          .ok (.tuple #[encodeList (m.toList.take k), encodeList (m.toList.drop k)])) ∨
+      (Erlang.skew_list.«split/2» n (encode m) = .error (.error (.atom "badarg")) ∧
+        Erlang.lists.«split/2» n (encodeList m.toList) = .error (.error (.atom "badarg"))) := by
+  have hlen := SkewList.length_correct hv
+  rw [split_link]
+  cases n with
+  | integer k =>
+    by_cases hk : 0 ≤ k ∧ k ≤ m.len
+    · obtain ⟨j, rfl⟩ : ∃ j : Nat, k = j := ⟨k.toNat, by omega⟩
+      obtain ⟨m', hm', hv', hl'⟩ := SkewList.nthtail_spec hv (n := (j : Int)) (by omega) (by omega)
+      have ht := nthtail_refines (.integer j) m hv
+      simp only [hm', Except.map, Except.mapError] at ht
+      refine Or.inl ⟨j, m', hv', by simpa using hl', ?_, by simp [hk, ← hlen]⟩
+      have hp := prefix_encode m hv j
+      simp only [bind, Except.bind] at hp
+      simp only [Erlang.skew_list.«split/2», Lynx.Except.guard, Lynx.Except.tryWith, encode,
+        Erlang.erlang.«>=/2_integers», Erlang.erlang.«=</2_integers», hk, Erlang.erlang.«and/2», Lynx.Term.true,
+        bind, Except.bind]
+      simp only [show (0 : Int) ≤ j from by omega, show (j : Int) ≤ m.len from hk.2, if_true]
+      rw [show Lynx.Term.tuple #[Lynx.Term.atom "skew_list", Lynx.Term.integer ↑m.len, encodeSpine m.trees] =
+        encode m from rfl]
+      simp only [take_encode m hv j, new_refines, from_list_rev_encode, ht]
+      rw [show List.foldl (fun s x => SkewList.cons x s) SkewList.new (m.toList.take j).reverse =
+          SkewList.consAll (m.toList.take j).reverse SkewList.new from rfl, SkewList.consAll_eq_foldr]
+      rfl
+    · refine Or.inr ⟨?_, by simp [show ¬ (0 ≤ k ∧ k ≤ (m.toList.length : Int)) by omega]⟩
+      by_cases h0 : 0 ≤ k
+      · simp [Erlang.skew_list.«split/2», Lynx.Except.guard, Lynx.Except.tryWith, encode,
+          Erlang.erlang.«>=/2_integers», Erlang.erlang.«=</2_integers», h0, show ¬ k ≤ m.len by omega,
+          Erlang.erlang.«and/2», Lynx.Term.true, Lynx.Term.false, bind, Except.bind]
+      · by_cases h1 : k ≤ m.len <;>
+        simp [Erlang.skew_list.«split/2», Lynx.Except.guard, Lynx.Except.tryWith, encode,
+          Erlang.erlang.«>=/2_integers», Erlang.erlang.«=</2_integers», h0, h1, Erlang.erlang.«and/2»,
+          Lynx.Term.true, Lynx.Term.false, bind, Except.bind]
+  | _ => exact Or.inr ⟨by simp [Erlang.skew_list.«split/2», encode], rfl⟩
+
+theorem sub2_error (xs : List Lynx.Term) (l : Lynx.Term) (x : Lynx.Exception) (h : sub2 xs l = .error x) :
+    x = fcError := by
+  unfold sub2 at h
+  split at h
+  · split at h <;> (cases h; try rfl)
+  · cases h; rfl
+
+theorem sub3_error (xs : List Lynx.Term) (s l : Lynx.Term) (x : Lynx.Exception) (h : sub3 xs s l = .error x) :
+    x = fcError := by
+  unfold sub3 at h
+  split at h
+  · split at h
+    · split at h
+      · cases h
+      · exact sub2_error _ _ _ h
+    · cases h; rfl
+  · cases h; rfl
+
 end SkewProofs

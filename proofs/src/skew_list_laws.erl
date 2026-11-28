@@ -104,6 +104,24 @@ laws and functions up by the same name and arity.
     any_raises_like_lists_ensures/2,
     any_returns/2,
     any_finishes/2,
+    sublist_matches_lists_requires/2,
+    sublist_matches_lists_ensures/2,
+    sublist_raises_like_lists_requires/2,
+    sublist_raises_like_lists_ensures/2,
+    sublist_preserves_valid_requires/2,
+    sublist_preserves_valid_ensures/2,
+    sublist_matches_lists_at_requires/3,
+    sublist_matches_lists_at_ensures/3,
+    sublist_raises_like_lists_at_requires/3,
+    sublist_raises_like_lists_at_ensures/3,
+    sublist_preserves_valid_at_requires/3,
+    sublist_preserves_valid_at_ensures/3,
+    split_matches_lists_requires/2,
+    split_matches_lists_ensures/2,
+    split_raises_like_lists_requires/2,
+    split_raises_like_lists_ensures/2,
+    split_preserves_valid_requires/2,
+    split_preserves_valid_ensures/2,
     obs_samples_reachable_ensures/0,
     foldl_returns/3,
     foldl_finishes/3,
@@ -789,6 +807,215 @@ cases hl : Erlang.lists.«any/2» D f (SkewProofs.encodeList m.toList) with
 """
 ).
 
+-law(#{
+    name => {sublist_matches_lists, [s, len]},
+    requires => sublist_matches_lists_requires,
+    ensures => sublist_matches_lists_ensures
+}).
+-proof(
+    ~"""
+simp only [«sublist_matches_lists_requires/2», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+obtain ⟨hv, hint, hge⟩ := requires
+obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ hv
+cases len with
+| integer n =>
+  have hn : 0 ≤ n := by simpa using hge
+  simp only [«sublist_matches_lists_ensures/2», bind, Except.bind, SkewProofs.sublist2_refines m hm,
+    SkewProofs.elements_encode _ hm.1, SkewProofs.sublist2_link, SkewProofs.sub2, if_pos hn, Functor.map,
+    Except.map, SkewProofs.elements_encode _ (SkewModel.SkewList.fromList_valid _).1,
+    SkewModel.SkewList.fromList_correct]
+  exact Erlang.erlang.«=:=/2_self» _
+| _ => simp [Erlang.erlang.«is_integer/1»] at hint
+"""
+).
+
+-law(#{
+    name => {sublist_raises_like_lists, [s, len]},
+    requires => sublist_raises_like_lists_requires,
+    ensures => sublist_raises_like_lists_ensures
+}).
+-proof(
+    ~"""
+simp only [«sublist_raises_like_lists_requires/2»] at requires
+obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ requires
+simp only [«sublist_raises_like_lists_ensures/2», bind, Except.bind, SkewProofs.sublist2_refines m hm,
+  SkewProofs.elements_encode _ hm.1, SkewProofs.sublist2_link]
+cases hsub : SkewProofs.sub2 m.toList len with
+| ok r =>
+  simp only [Functor.map, Except.map, Lynx.Except.tryWith,
+    SkewProofs.elements_encode _ (SkewModel.SkewList.fromList_valid _).1, SkewModel.SkewList.fromList_correct]
+  exact Erlang.erlang.«=:=/2_self» _
+| error x =>
+  rw [SkewProofs.sub2_error _ _ _ hsub]
+  simp only [Functor.map, Except.map, Lynx.Except.tryWith]
+  exact Erlang.erlang.«=:=/2_self» _
+"""
+).
+
+-law(#{
+    name => {sublist_preserves_valid, [s, len]},
+    requires => sublist_preserves_valid_requires,
+    ensures => sublist_preserves_valid_ensures
+}).
+-proof(
+    ~"""
+simp only [«sublist_preserves_valid_requires/2», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+obtain ⟨hv, hint, hge⟩ := requires
+obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ hv
+cases len with
+| integer n =>
+  have hn : 0 ≤ n := by simpa using hge
+  simp only [«sublist_preserves_valid_ensures/2», bind, Except.bind, SkewProofs.sublist2_refines m hm,
+    SkewProofs.sub2, if_pos hn, Functor.map, Except.map]
+  exact SkewProofs.is_valid_encode _ (SkewModel.SkewList.fromList_valid _)
+| _ => simp [Erlang.erlang.«is_integer/1»] at hint
+"""
+).
+
+-law(#{
+    name => {sublist_matches_lists_at, [s, start, len]},
+    requires => sublist_matches_lists_at_requires,
+    ensures => sublist_matches_lists_at_ensures
+}).
+-proof(
+    ~"""
+simp only [«sublist_matches_lists_at_requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+obtain ⟨hv, hsi, hs1, hli, hl0⟩ := requires
+obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ hv
+simp only [«sublist_matches_lists_at_ensures/3», bind, Except.bind, SkewProofs.sublist3_refines m hm,
+  SkewProofs.elements_encode _ hm.1, SkewProofs.sublist3_link]
+cases hsub : SkewProofs.sub3 m.toList start len with
+| ok r =>
+  simp only [Functor.map, Except.map, SkewProofs.elements_encode _ (SkewModel.SkewList.fromList_valid _).1,
+    SkewModel.SkewList.fromList_correct]
+  exact Erlang.erlang.«=:=/2_self» _
+| error x =>
+  exfalso
+  cases start with
+  | integer s =>
+    cases len with
+    | integer n =>
+      have h1 : 1 ≤ s := by simpa using hs1
+      have h2 : 0 ≤ n := by simpa using hl0
+      simp only [SkewProofs.sub3, SkewProofs.sub2, if_pos h1, if_pos h2] at hsub
+      split at hsub <;> cases hsub
+    | _ => simp [Erlang.erlang.«is_integer/1»] at hli
+  | _ => simp [Erlang.erlang.«is_integer/1»] at hsi
+"""
+).
+
+-law(#{
+    name => {sublist_raises_like_lists_at, [s, start, len]},
+    requires => sublist_raises_like_lists_at_requires,
+    ensures => sublist_raises_like_lists_at_ensures
+}).
+-proof(
+    ~"""
+simp only [«sublist_raises_like_lists_at_requires/3»] at requires
+obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ requires
+simp only [«sublist_raises_like_lists_at_ensures/3», bind, Except.bind, SkewProofs.sublist3_refines m hm,
+  SkewProofs.elements_encode _ hm.1, SkewProofs.sublist3_link]
+cases hsub : SkewProofs.sub3 m.toList start len with
+| ok r =>
+  simp only [Functor.map, Except.map, Lynx.Except.tryWith,
+    SkewProofs.elements_encode _ (SkewModel.SkewList.fromList_valid _).1, SkewModel.SkewList.fromList_correct]
+  exact Erlang.erlang.«=:=/2_self» _
+| error x =>
+  rw [SkewProofs.sub3_error _ _ _ _ hsub]
+  simp only [Functor.map, Except.map, Lynx.Except.tryWith]
+  exact Erlang.erlang.«=:=/2_self» _
+"""
+).
+
+-law(#{
+    name => {sublist_preserves_valid_at, [s, start, len]},
+    requires => sublist_preserves_valid_at_requires,
+    ensures => sublist_preserves_valid_at_ensures
+}).
+-proof(
+    ~"""
+simp only [«sublist_preserves_valid_at_requires/3», Lynx.Term.true, Lynx.Except.andAlso_eq_true] at requires
+obtain ⟨hv, hsi, hs1, hli, hl0⟩ := requires
+obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ hv
+simp only [«sublist_preserves_valid_at_ensures/3», bind, Except.bind, SkewProofs.sublist3_refines m hm]
+cases hsub : SkewProofs.sub3 m.toList start len with
+| ok r =>
+  simp only [Functor.map, Except.map]
+  exact SkewProofs.is_valid_encode _ (SkewModel.SkewList.fromList_valid _)
+| error x =>
+  exfalso
+  cases start with
+  | integer s =>
+    cases len with
+    | integer n =>
+      have h1 : 1 ≤ s := by simpa using hs1
+      have h2 : 0 ≤ n := by simpa using hl0
+      simp only [SkewProofs.sub3, SkewProofs.sub2, if_pos h1, if_pos h2] at hsub
+      split at hsub <;> cases hsub
+    | _ => simp [Erlang.erlang.«is_integer/1»] at hli
+  | _ => simp [Erlang.erlang.«is_integer/1»] at hsi
+"""
+).
+
+-law(#{
+    name => {split_matches_lists, [n, s]},
+    requires => split_matches_lists_requires,
+    ensures => split_matches_lists_ensures
+}).
+-proof(
+    ~"""
+simp only [«split_matches_lists_requires/2»] at requires
+obtain ⟨k, m, rfl, hv, rfl, h0, h1⟩ := SkewProofs.valid_in_range0_sound _ _ requires
+rcases SkewProofs.split_agrees m hv (.integer k) with ⟨j, m', hv', hl', hs, hl⟩ | ⟨hs, hl⟩
+· simp only [«split_matches_lists_ensures/2», bind, Except.bind, hs, hl,
+    SkewProofs.elements_encode _ hv.1, SkewProofs.elements_encode _ hv'.1,
+    SkewProofs.elements_encode _ (SkewModel.SkewList.fromList_valid _).1, SkewModel.SkewList.fromList_correct, hl']
+  exact Erlang.erlang.«=:=/2_self» _
+· have := SkewModel.SkewList.length_correct hv
+  rw [SkewProofs.split_link] at hl
+  simp [show 0 ≤ k ∧ k ≤ (m.toList.length : Int) by omega] at hl
+"""
+).
+
+-law(#{
+    name => {split_raises_like_lists, [n, s]},
+    requires => split_raises_like_lists_requires,
+    ensures => split_raises_like_lists_ensures
+}).
+-proof(
+    ~"""
+simp only [«split_raises_like_lists_requires/2»] at requires
+obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ requires
+rcases SkewProofs.split_agrees m hm n with ⟨j, m', hv', hl', hs, hl⟩ | ⟨hs, hl⟩
+· simp only [«split_raises_like_lists_ensures/2», bind, Except.bind, hs, hl, SkewProofs.elements_encode _ hm.1,
+    Lynx.Except.tryWith, SkewProofs.elements_encode _ hv'.1,
+    SkewProofs.elements_encode _ (SkewModel.SkewList.fromList_valid _).1, SkewModel.SkewList.fromList_correct, hl']
+  exact Erlang.erlang.«=:=/2_self» _
+· simp only [«split_raises_like_lists_ensures/2», bind, Except.bind, hs, hl, SkewProofs.elements_encode _ hm.1,
+    Lynx.Except.tryWith]
+  exact Erlang.erlang.«=:=/2_self» _
+"""
+).
+
+-law(#{
+    name => {split_preserves_valid, [n, s]},
+    requires => split_preserves_valid_requires,
+    ensures => split_preserves_valid_ensures
+}).
+-proof(
+    ~"""
+simp only [«split_preserves_valid_requires/2»] at requires
+obtain ⟨k, m, rfl, hv, rfl, h0, h1⟩ := SkewProofs.valid_in_range0_sound _ _ requires
+rcases SkewProofs.split_agrees m hv (.integer k) with ⟨j, m', hv', hl', hs, hl⟩ | ⟨hs, hl⟩
+· simp only [«split_preserves_valid_ensures/2», bind, Except.bind, hs,
+    SkewProofs.is_valid_encode _ (SkewModel.SkewList.fromList_valid _), SkewProofs.is_valid_encode _ hv']
+  rfl
+· have := SkewModel.SkewList.length_correct hv
+  rw [SkewProofs.split_link] at hl
+  simp [show 0 ≤ k ∧ k ≤ (m.toList.length : Int) by omega] at hl
+"""
+).
+
 -law(#{name => {obs_samples_reachable, []}, ensures => obs_samples_reachable_ensures}).
 -proof(
     ~"""
@@ -1279,6 +1506,73 @@ any_raises_like_lists_ensures(F, S) ->
         catch
             C:R -> {C, R}
         end).
+
+sublist_matches_lists_requires(S, Len) -> is_valid(S) andalso is_integer(Len) andalso Len >= 0.
+sublist_matches_lists_ensures(S, Len) ->
+    elements(skew_list:sublist(S, Len)) =:= lists:sublist(elements(S), Len).
+
+sublist_raises_like_lists_requires(S, _Len) -> is_valid(S).
+sublist_raises_like_lists_ensures(S, Len) ->
+    (try skew_list:sublist(S, Len) of
+        V -> {ok, elements(V)}
+    catch
+        C:R -> {C, R}
+    end) =:=
+        (try lists:sublist(elements(S), Len) of
+            V -> {ok, V}
+        catch
+            C:R -> {C, R}
+        end).
+
+sublist_preserves_valid_requires(S, Len) -> is_valid(S) andalso is_integer(Len) andalso Len >= 0.
+sublist_preserves_valid_ensures(S, Len) -> is_valid(skew_list:sublist(S, Len)).
+
+sublist_matches_lists_at_requires(S, Start, Len) ->
+    is_valid(S) andalso is_integer(Start) andalso Start >= 1 andalso is_integer(Len) andalso
+        Len >= 0.
+sublist_matches_lists_at_ensures(S, Start, Len) ->
+    elements(skew_list:sublist(S, Start, Len)) =:= lists:sublist(elements(S), Start, Len).
+
+sublist_raises_like_lists_at_requires(S, _Start, _Len) -> is_valid(S).
+sublist_raises_like_lists_at_ensures(S, Start, Len) ->
+    (try skew_list:sublist(S, Start, Len) of
+        V -> {ok, elements(V)}
+    catch
+        C:R -> {C, R}
+    end) =:=
+        (try lists:sublist(elements(S), Start, Len) of
+            V -> {ok, V}
+        catch
+            C:R -> {C, R}
+        end).
+
+sublist_preserves_valid_at_requires(S, Start, Len) ->
+    is_valid(S) andalso is_integer(Start) andalso Start >= 1 andalso is_integer(Len) andalso
+        Len >= 0.
+sublist_preserves_valid_at_ensures(S, Start, Len) -> is_valid(skew_list:sublist(S, Start, Len)).
+
+split_matches_lists_requires(N, S) -> valid_in_range0(N, S).
+split_matches_lists_ensures(N, S) ->
+    {P, Q} = skew_list:split(N, S),
+    {elements(P), elements(Q)} =:= lists:split(N, elements(S)).
+
+split_raises_like_lists_requires(_N, S) -> is_valid(S).
+split_raises_like_lists_ensures(N, S) ->
+    (try skew_list:split(N, S) of
+        {P, Q} -> {ok, {elements(P), elements(Q)}}
+    catch
+        C:R -> {C, R}
+    end) =:=
+        (try lists:split(N, elements(S)) of
+            V -> {ok, V}
+        catch
+            C:R -> {C, R}
+        end).
+
+split_preserves_valid_requires(N, S) -> valid_in_range0(N, S).
+split_preserves_valid_ensures(N, S) ->
+    {P, Q} = skew_list:split(N, S),
+    is_valid(P) andalso is_valid(Q).
 
 obs_samples_reachable_ensures() -> erlang:length(samples()) =:= 8.
 

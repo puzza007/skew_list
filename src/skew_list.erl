@@ -32,7 +32,10 @@ order follows `lists`.
     last/1,
     member/2,
     all/2,
-    any/2
+    any/2,
+    sublist/2,
+    sublist/3,
+    split/2
 ]).
 -export_type([skew_list/0, skew_list/1]).
 
@@ -399,6 +402,63 @@ bool(V) ->
         true -> true;
         false -> false
     end.
+
+-doc """
+Returns the first `Len` elements of `S`, or all of them when `S` is shorter,
+as `lists:sublist/2` does. O(Len + log n).
+
+Raises `function_clause` when `Len` is not an integer `>= 0`.
+""".
+-spec sublist(skew_list(T), non_neg_integer()) -> skew_list(T).
+sublist(#skew_list{trees = Trees}, Len) when is_integer(Len), Len >= 0 ->
+    from_list_rev(take_trees(Len, Trees, []), new()).
+
+-doc """
+Returns up to `Len` elements of `S` starting at 1-based position `Start`, as
+`lists:sublist/3` does. O(Len + log n).
+
+When `Start - 1` is past the end the result is empty, whatever `Len` is.
+Otherwise raises `function_clause` when `Start` is not an integer `>= 1` or
+`Len` is not an integer `>= 0`, as `lists:sublist/3` does.
+""".
+-spec sublist(skew_list(T), pos_integer(), non_neg_integer()) -> skew_list(T).
+sublist(#skew_list{} = S, Start, Len) when is_integer(Start), Start >= 1 ->
+    sublist_from(S, Start - 1, Len).
+
+%% Past the end the result is empty whatever Len is; otherwise sublist/2
+%% checks Len.
+sublist_from(#skew_list{len = Size}, Skip, _Len) when Skip > Size -> new();
+sublist_from(S, Skip, Len) -> sublist(nthtail(Skip, S), Len).
+
+-doc """
+Splits `S` after its first `N` elements, as `lists:split/2` does: returns
+`{Prefix, Suffix}`. O(N + log n).
+
+Raises `badarg` when `N` is not an integer between 0 and `length(S)`.
+""".
+-spec split(non_neg_integer(), skew_list(T)) -> {skew_list(T), skew_list(T)}.
+split(N, #skew_list{len = Size, trees = Trees} = S) when is_integer(N), N >= 0, N =< Size ->
+    {from_list_rev(take_trees(N, Trees, []), new()), nthtail(N, S)};
+split(_N, #skew_list{}) ->
+    error(badarg).
+
+%% The first K elements, last first, onto Acc: a preorder walk that stops
+%% once K elements are taken.
+take_trees(0, _Trees, Acc) ->
+    Acc;
+take_trees(_K, [], Acc) ->
+    Acc;
+take_trees(K, [{W, T} | Rest], Acc) ->
+    {K1, Acc1} = take_tree(K, W, T, Acc),
+    take_trees(K1, Rest, Acc1).
+
+take_tree(0, _W, _T, Acc) ->
+    {0, Acc};
+take_tree(K, 1, X, Acc) ->
+    {K - 1, [X | Acc]};
+take_tree(K, W, {X, L, R}, Acc) ->
+    {K1, Acc1} = take_tree(K - 1, W div 2, L, [X | Acc]),
+    take_tree(K1, W div 2, R, Acc1).
 
 %% Builds from the end so every cons keeps the canonical shape.
 from_list_rev([], S) -> S;

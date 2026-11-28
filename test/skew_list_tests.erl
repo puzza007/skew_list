@@ -57,7 +57,10 @@ non_skew_input_test_() ->
         ?_assertError(function_clause, skew_list:last([a])),
         ?_assertError(function_clause, skew_list:member(a, [a])),
         ?_assertError(function_clause, skew_list:all(fun is_atom/1, [a])),
-        ?_assertError(function_clause, skew_list:any(fun is_atom/1, [a]))
+        ?_assertError(function_clause, skew_list:any(fun is_atom/1, [a])),
+        ?_assertError(function_clause, skew_list:sublist([a], 1)),
+        ?_assertError(function_clause, skew_list:sublist([a], 1, 1)),
+        ?_assertError(function_clause, skew_list:split(1, [a]))
     ].
 
 %% CUJ 2: older versions stay valid.
@@ -236,3 +239,32 @@ all_any_test_() ->
         ?_assertError({case_clause, 'maybe'}, skew_list:all(Maybe, S)),
         ?_assertError({case_clause, 'maybe'}, skew_list:any(Maybe, S))
     ].
+
+slicing_test_() ->
+    L = lists:seq(1, 20),
+    S = skew_list:from_list(L),
+    Same = fun(Skew, List) -> ?_assertEqual(List, skew_list:to_list(Skew)) end,
+    [Same(skew_list:sublist(S, N), lists:sublist(L, N)) || N <- [0, 1, 7, 20, 25]] ++
+        [
+            Same(skew_list:sublist(S, B, N), lists:sublist(L, B, N))
+         || B <- [1, 2, 15, 20, 21, 22, 30], N <- [0, 3, 25]
+        ] ++
+        [
+            ?_assertEqual(
+                {lists:sublist(L, N), lists:nthtail(N, L)},
+                begin
+                    {P, Q} = skew_list:split(N, S),
+                    {skew_list:to_list(P), skew_list:to_list(Q)}
+                end
+            )
+         || N <- [0, 1, 7, 20]
+        ] ++
+        [
+            ?_assertError(function_clause, skew_list:sublist(S, -1)),
+            ?_assertError(function_clause, skew_list:sublist(S, 0, 2)),
+            ?_assertError(function_clause, skew_list:sublist(S, 2, -1)),
+            %% Past the end: empty whatever Len is, as lists:sublist/3 on 29.1.3.
+            ?_assertEqual(skew_list:new(), skew_list:sublist(S, 22, -1)),
+            ?_assertError(badarg, skew_list:split(21, S)),
+            ?_assertError(badarg, skew_list:split(-1, S))
+        ].

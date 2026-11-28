@@ -17,6 +17,9 @@ exception value that changed on a pin bump.
   `any_raises_like_lists`, and the lemmas `all_agrees` and `any_agrees` for
   every deterministic predicate. A non-boolean result raises
   `{case_clause, V}`, as `lists` does.
+- `sublist/2`, `sublist/3` and `split/2`, O(taken + log n), with nine laws
+  (`matches`, `raises_like` and `preserves_valid` each; the `sublist/3`
+  laws end in `_at`).
 
 ### Changed
 
@@ -25,6 +28,9 @@ exception value that changed on a pin bump.
   and no exception value changed: the `lists` clauses the laws compare
   against are identical on 27.3.4.20, 28.5.0.5 and 29.1.3. `skew_list.beam`
   MD5 on the new pin: `3919c397a2b6e6603d4317629130094e`.
+- The law-coverage check in `proofs/verify.exs` also matches a law's
+  argument count to the export's arity, so `sublist/2` and `sublist/3` are
+  covered separately.
 - `scripts/pinned` also resets `MIX_HOME` and `MIX_ARCHIVES`, so `mix` loads
   the pinned Elixir's own Hex.
 

@@ -29,7 +29,10 @@ defmodule Verify do
     {:last, 1} => [:matches, :raises_like],
     {:member, 2} => [:matches],
     {:all, 2} => [:matches, :raises_like],
-    {:any, 2} => [:matches, :raises_like]
+    {:any, 2} => [:matches, :raises_like],
+    {:sublist, 2} => [:matches, :raises_like, :preserves_valid],
+    {:sublist, 3} => [:matches, :raises_like, :preserves_valid],
+    {:split, 2} => [:matches, :raises_like, :preserves_valid]
   }
 
   # Layer 1 files, in load order, then the Layer 2 prelude.
@@ -139,10 +142,12 @@ defmodule Verify do
   defp coverage_check do
     exports = for {f, a} <- :skew_list.module_info(:exports), f != :module_info, do: {f, a}
 
+    # A law covers an export when its name has the export's prefix and it
+    # takes as many arguments as the export (sublist/2 and sublist/3 differ).
     laws =
       for {:law, entries} <- :skew_list_laws.module_info(:attributes),
-          %{name: {name, _}} <- entries,
-          do: Atom.to_string(name)
+          %{name: {name, args}} <- entries,
+          do: {Atom.to_string(name), length(args)}
 
     problems =
       for {f, a} = export <- exports, reduce: [] do
@@ -152,7 +157,10 @@ defmodule Verify do
               ["#{f}/#{a} is exported but not in @catalogue" | acc]
 
             {:ok, kinds} ->
-              missing = for kind <- kinds, not Enum.any?(laws, &law_for?(&1, f, kind)), do: kind
+              missing =
+                for kind <- kinds,
+                    not Enum.any?(laws, fn {law, n} -> n == a and law_for?(law, f, kind) end),
+                    do: kind
 
               if missing == [],
                 do: acc,
@@ -163,7 +171,9 @@ defmodule Verify do
     if problems != [], do: halt("law coverage: " <> Enum.join(Enum.reverse(problems), "; "))
   end
 
-  defp law_for?(law, f, :preserves_valid), do: law == "#{f}_preserves_valid"
+  defp law_for?(law, f, :preserves_valid),
+    do: law == "#{f}_preserves_valid" or String.starts_with?(law, "#{f}_preserves_valid_")
+
   defp law_for?(law, f, kind), do: String.starts_with?(law, "#{f}_#{kind}_")
 
   # One Lean module: a header, then every Layer 1 file and Encode.lean with

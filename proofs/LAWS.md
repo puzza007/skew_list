@@ -59,6 +59,15 @@ order". It lives in `src/skew_list_laws.erl` and is reviewed like
 | `all_raises_like_lists` | valid `S`, any `F` in the fun table, `lists:all` returns or raises¹: both return or raise alike | as above | U3 | 2026-11-28 | verified |
 | `any_matches_lists` | as `all_matches_lists`, with `any` | `any_agrees`, `any_refines`, `any_link`, `SkewList.anyM_order` | U3 | 2026-11-28 | verified |
 | `any_raises_like_lists` | as `all_raises_like_lists`, with `any` | as above | U3 | 2026-11-28 | verified |
+| `sublist_matches_lists` | valid `S`, integer `Len >= 0`: `elements(sublist(S, Len)) =:= lists:sublist(elements(S), Len)` | `sublist2_refines`, `sublist2_link`, `take_encode` | U4 | 2026-11-28 | verified |
+| `sublist_raises_like_lists` | valid `S`, any `Len`: both return the same elements or raise alike | as above, `sub2_error` | U4 | 2026-11-28 | verified |
+| `sublist_preserves_valid` | as `sublist_matches_lists`: `is_valid(sublist(S, Len))` | `sublist2_refines`, `fromList_valid` | U4 | 2026-11-28 | verified |
+| `sublist_matches_lists_at` | valid `S`, integers `Start >= 1`, `Len >= 0`: `elements(sublist(S, Start, Len)) =:= lists:sublist(elements(S), Start, Len)` | `sublist3_refines`, `sublist3_link`, `nthtail_spec` | U4 | 2026-11-28 | verified |
+| `sublist_raises_like_lists_at` | valid `S`, any `Start`, `Len`: both return the same elements or raise alike | as above, `sub3_error` | U4 | 2026-11-28 | verified |
+| `sublist_preserves_valid_at` | as `sublist_matches_lists_at`: `is_valid(sublist(S, Start, Len))` | `sublist3_refines`, `fromList_valid` | U4 | 2026-11-28 | verified |
+| `split_matches_lists` | valid `S`, integer `0 =< N =< length(S)`: `{elements(P), elements(Q)} =:= lists:split(N, elements(S))` | `split_agrees`, `split_link`, `split3_link` | U4 | 2026-11-28 | verified |
+| `split_raises_like_lists` | valid `S`, any `N`: both return the same parts or raise alike | as above | U4 | 2026-11-28 | verified |
+| `split_preserves_valid` | as `split_matches_lists`: both parts valid | `split_agrees`, `nthtail_spec` | U4 | 2026-11-28 | verified |
 | `obs_samples_reachable` | `length(samples()) =:= 8`; puts the sample funs in the fun table | — | T3 | 2026-11-28 | verified |
 
 `ref_update/3` (trusted) first evaluates `lists:nth(N, L)`, then replaces

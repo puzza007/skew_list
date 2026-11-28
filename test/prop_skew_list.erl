@@ -254,6 +254,36 @@ prop_any_matches_lists() -> ?FORALL({F, S}, {pred(), skew()}, law(any_matches_li
 prop_any_raises_like_lists() ->
     ?FORALL({F, S}, {pred(), skew()}, pinned_law(any_raises_like_lists, [F, S])).
 
+%% Positions around and past the ends, plus a non-integer.
+slice_pos() -> oneof([range(-2, 70), 1.0, a]).
+
+prop_sublist_matches_lists() ->
+    ?FORALL({S, L}, {skew(), slice_pos()}, law(sublist_matches_lists, [S, L])).
+prop_sublist_raises_like_lists() ->
+    ?FORALL({S, L}, {skew(), slice_pos()}, pinned_law(sublist_raises_like_lists, [S, L])).
+prop_sublist_preserves_valid() ->
+    ?FORALL({S, L}, {skew(), slice_pos()}, law(sublist_preserves_valid, [S, L])).
+prop_sublist_matches_lists_at() ->
+    ?FORALL(
+        {S, B, L}, {skew(), slice_pos(), slice_pos()}, law(sublist_matches_lists_at, [S, B, L])
+    ).
+prop_sublist_raises_like_lists_at() ->
+    ?FORALL(
+        {S, B, L},
+        {skew(), slice_pos(), slice_pos()},
+        pinned_law(sublist_raises_like_lists_at, [S, B, L])
+    ).
+prop_sublist_preserves_valid_at() ->
+    ?FORALL(
+        {S, B, L}, {skew(), slice_pos(), slice_pos()}, law(sublist_preserves_valid_at, [S, B, L])
+    ).
+prop_split_matches_lists() ->
+    ?FORALL({N, S}, {slice_pos(), skew()}, law(split_matches_lists, [N, S])).
+prop_split_raises_like_lists() ->
+    ?FORALL({N, S}, {slice_pos(), skew()}, pinned_law(split_raises_like_lists, [N, S])).
+prop_split_preserves_valid() ->
+    ?FORALL({N, S}, {slice_pos(), skew()}, law(split_preserves_valid, [N, S])).
+
 prop_append_matches_lists() ->
     ?FORALL({S1, S2}, {skew(), skew()}, law(append_matches_lists, [S1, S2])).
 prop_append_preserves_valid() ->
