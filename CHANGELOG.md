@@ -9,6 +9,14 @@ exception value that changed on a pin bump.
 
 ### Changed
 
+- Pinned toolchain moved to OTP 29.1.3 and Elixir 1.20.5 (from OTP
+  27.3.4.20 and Elixir 1.18.6). All 42 laws re-verify with no proof changes,
+  and no exception value changed: the `lists` clauses the laws compare
+  against are identical on 27.3.4.20, 28.5.0.5 and 29.1.3. `skew_list.beam`
+  MD5 on the new pin: `3919c397a2b6e6603d4317629130094e`.
+- `scripts/pinned` also resets `MIX_HOME` and `MIX_ARCHIVES`, so `mix` loads
+  the pinned Elixir's own Hex.
+
 - Invalid arguments now fail by clause mismatch instead of an explicit
   `erlang:error(function_clause)`. The exception is still
   `error:function_clause`, but the stacktrace now shows the actual arguments.

@@ -53,16 +53,16 @@ position: every length has exactly one shape.
 ## What is proven
 
 Every export has laws stating that it agrees with the plain-list operation
-on its elements (see [proofs/LAWS.md](proofs/LAWS.md)). For 0.2.0 all 42
-laws are kernel-checked by Lean through Lynx, on:
+on its elements (see [proofs/LAWS.md](proofs/LAWS.md)). All 42 laws are
+kernel-checked by Lean through Lynx, on:
 
 | Component | Version |
 | :-- | :-- |
-| Erlang/OTP | 27.3.4.20 (`compiler` 8.6.1.8) |
-| Elixir | 1.18.6 |
+| Erlang/OTP | 29.1.3 (`compiler` 10.0.8) |
+| Elixir | 1.20.5 |
 | Lynx | `0126a980b13b80d962b20f07713b8c263e475017` |
 | Lean | `leanprover/lean4:v4.36.0` |
-| `skew_list.beam` MD5 (`beam_lib:md5/1`) | `44b0e21862b826e8943ae5f08e3048e6` |
+| `skew_list.beam` MD5 (`beam_lib:md5/1`) | `3919c397a2b6e6603d4317629130094e` |
 
 `proofs/verify.exs` writes these values to
 `proofs/_build/verification_report.json` on every run. Building with the
@@ -84,8 +84,8 @@ closures over captured values and calls to other deterministic funs all
 qualify. Funs that use the process dictionary, ETS, `self()`, time, `rand` or
 I/O do not: for them only the Order guarantee applies, and it is not
 kernel-checked against the compiled code. The call order is that of `lists`
-on OTP 27.3.4.20 (`map/2` and `filter/2` call first to last, `foldr/3` last
-to first); it is identical on OTP 28 and 29.
+on OTP 29.1.3 (`map/2` and `filter/2` call first to last, `foldr/3` last
+to first); it is identical on OTP 27 and 28.
 
 The Erlang laws themselves range over eight pure sample funs in
 `skew_list_laws:samples/0`, which is what keeps them from being vacuous.
@@ -102,7 +102,9 @@ module describes how it runs inside the caller's program.
 
 Exception values match `lists` on the pinned OTP release; `hd/1`, `tl/1` and
 `from_list/1` raise the BIFs' own `badarg` on every release. On other OTP
-releases the library is covered by EUnit and PropEr tests, not proofs.
+releases the library is covered by EUnit and PropEr tests, not proofs. The
+laws were also checked, unchanged, on OTP 27.3.4.20 (the 0.2.0 pin) and
+28.5.0.5.
 
 ## Benchmarks
 

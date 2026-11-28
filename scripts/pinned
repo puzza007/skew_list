@@ -2,12 +2,15 @@
 # Runs a command with the toolchain pinned in .tool-versions first on PATH.
 # `mise exec` alone is not enough: when PATH already lists other OTPs (global
 # mise config, Homebrew), it does not move its own tools ahead of them, and
-# rebar3 is an escript that runs on whichever `escript` comes first.
+# rebar3 is an escript that runs on whichever `escript` comes first. MIX_HOME
+# and MIX_ARCHIVES are reset too: mise sets them per Elixir install, and a
+# shell started under another Elixir would load that version's Hex.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 bins=""
 for tool in erl rebar3 elixir; do
   bins="$bins$(dirname "$(mise which "$tool")"):"
 done
+mix_home="$(dirname "$(dirname "$(mise which elixir)")")/.mix"
 cd - >/dev/null
-PATH="$bins$PATH" exec "$@"
+PATH="$bins$PATH" MIX_HOME="$mix_home" MIX_ARCHIVES="$mix_home/archives" exec "$@"

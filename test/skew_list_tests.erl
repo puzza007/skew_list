@@ -191,7 +191,7 @@ filter_test_() ->
         ?_assertEqual(S, skew_list:filter(fun(_) -> true end, S)),
         ?_assertError(function_clause, skew_list:filter(not_a_fun, skew_list:new())),
         ?_assertError(function_clause, skew_list:filter(fun(X, _) -> X end, S)),
-        %% Pinned on OTP 27.3.4.20 (spike Q2).
+        %% Pinned on OTP 29.1.3.
         ?_assertError(
             {bad_filter, 'maybe'}, skew_list:filter(fun skew_list_laws:sample_maybe/1, S)
         ),

@@ -9,7 +9,7 @@ in Lean. Design: `docs/designs/skew_list.md`; spike results:
 Toolchain: `mise install` (versions in `.tool-versions`). Run every Erlang and
 Elixir command as `scripts/pinned <cmd>` (`mise exec` alone loses to other
 OTPs already on `PATH`, and rebar3 runs on the first `escript` it finds): a
-build from another OTP leaves beams in `_build` that OTP 27 cannot load
+build from another OTP leaves beams in `_build` that the pinned OTP cannot load
 ("corrupt atom table"). If that happens, delete the
 affected `_build/*/plugins/<name>` or `_build/test/lib/<name>` and rebuild.
 
