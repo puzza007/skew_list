@@ -54,7 +54,8 @@ non_skew_input_test_() ->
         ?_assertError(function_clause, skew_list:foldr(fun(X, A) -> [X | A] end, [], [a])),
         ?_assertError(function_clause, skew_list:map(fun(X) -> X end, [a])),
         ?_assertError(function_clause, skew_list:filter(fun(X) -> X end, [a])),
-        ?_assertError(function_clause, skew_list:last([a]))
+        ?_assertError(function_clause, skew_list:last([a])),
+        ?_assertError(function_clause, skew_list:member(a, [a]))
     ].
 
 %% CUJ 2: older versions stay valid.
@@ -205,3 +206,13 @@ last_test_() ->
      || N <- lists:seq(1, 40)
     ] ++
         [?_assertError(function_clause, skew_list:last(skew_list:new()))].
+
+member_test_() ->
+    S = skew_list:from_list(lists:seq(1, 40)),
+    [?_assert(skew_list:member(N, S)) || N <- lists:seq(1, 40)] ++
+        [
+            ?_assertNot(skew_list:member(0, S)),
+            %% =:=, not ==.
+            ?_assertNot(skew_list:member(1.0, S)),
+            ?_assertNot(skew_list:member(x, skew_list:new()))
+        ].

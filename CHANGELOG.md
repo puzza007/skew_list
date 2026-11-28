@@ -11,6 +11,7 @@ exception value that changed on a pin bump.
 
 - `last/1`, O(log n), with laws `last_matches_lists` and
   `last_raises_like_lists`.
+- `member/2`, with law `member_matches_lists`.
 
 ### Changed
 

@@ -29,7 +29,8 @@ order follows `lists`.
     foldr/3,
     map/2,
     filter/2,
-    last/1
+    last/1,
+    member/2
 ]).
 -export_type([skew_list/0, skew_list/1]).
 
@@ -336,6 +337,21 @@ last_spine([_ | Rest]) -> last_spine(Rest).
 %% The rightmost leaf.
 last_tree(1, X) -> X;
 last_tree(W, {_X, _L, R}) -> last_tree(W div 2, R).
+
+-doc """
+Returns `true` if `X` is `=:=` to some element of `S`, as `lists:member/2`
+does. Stops at the first match. O(n).
+""".
+-spec member(term(), skew_list()) -> boolean().
+member(X, #skew_list{trees = Trees}) -> member_spine(X, Trees).
+
+member_spine(_X, []) -> false;
+member_spine(X, [{W, T} | Rest]) -> member_tree(X, W, T) orelse member_spine(X, Rest).
+
+member_tree(X, 1, Y) ->
+    X =:= Y;
+member_tree(X, W, {Y, L, R}) ->
+    X =:= Y orelse member_tree(X, W div 2, L) orelse member_tree(X, W div 2, R).
 
 %% Builds from the end so every cons keeps the canonical shape.
 from_list_rev([], S) -> S;

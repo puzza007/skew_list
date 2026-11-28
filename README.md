@@ -93,7 +93,8 @@ The Erlang laws themselves range over eight pure sample funs in
 ### Trusted
 
 Trusted rather than proven: Lynx's translator and its model of the Erlang
-runtime, including its hand-written models of `lists:reverse/2` and `++`;
+runtime, including its hand-written models of `lists:reverse/2`, `lists:member/2`
+and `++`;
 the Erlang compiler back end; the Erlang runtime system; Lean's kernel; the
 reference functions `elements/1` and `ref_update/3` in
 `proofs/src/skew_list_laws.erl`; that a caller's deterministic fun behaves

@@ -90,6 +90,8 @@ laws and functions up by the same name and arity.
     last_matches_lists_ensures/1,
     last_raises_like_lists_requires/1,
     last_raises_like_lists_ensures/1,
+    member_matches_lists_requires/2,
+    member_matches_lists_ensures/2,
     obs_samples_reachable_ensures/0,
     foldl_returns/3,
     foldl_finishes/3,
@@ -678,6 +680,21 @@ cases m.toList.getLast? <;> simp only [Lynx.Except.tryWith] <;> exact Erlang.erl
 """
 ).
 
+-law(#{
+    name => {member_matches_lists, [x, s]},
+    requires => member_matches_lists_requires,
+    ensures => member_matches_lists_ensures
+}).
+-proof(
+    ~"""
+simp only [«member_matches_lists_requires/2»] at requires
+obtain ⟨m, hm, rfl⟩ := SkewProofs.is_valid_sound _ requires
+simp only [«member_matches_lists_ensures/2», bind, Except.bind, SkewProofs.member_agrees x m hm,
+  SkewProofs.elements_encode _ hm.1, SkewProofs.member_link]
+exact Erlang.erlang.«=:=/2_self» _
+"""
+).
+
 -law(#{name => {obs_samples_reachable, []}, ensures => obs_samples_reachable_ensures}).
 -proof(
     ~"""
@@ -1133,6 +1150,9 @@ last_raises_like_lists_ensures(S) ->
         catch
             C:R -> {C, R}
         end).
+
+member_matches_lists_requires(_X, S) -> is_valid(S).
+member_matches_lists_ensures(X, S) -> skew_list:member(X, S) =:= lists:member(X, elements(S)).
 
 obs_samples_reachable_ensures() -> erlang:length(samples()) =:= 8.
 

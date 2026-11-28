@@ -26,7 +26,8 @@ defmodule Verify do
     {:foldr, 3} => [:matches, :raises_like],
     {:map, 2} => [:matches, :raises_like, :preserves_valid],
     {:filter, 2} => [:matches, :raises_like, :preserves_valid],
-    {:last, 1} => [:matches, :raises_like]
+    {:last, 1} => [:matches, :raises_like],
+    {:member, 2} => [:matches]
   }
 
   # Layer 1 files, in load order, then the Layer 2 prelude.

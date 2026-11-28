@@ -54,6 +54,7 @@ order". It lives in `src/skew_list_laws.erl` and is reviewed like
 | `filter_preserves_valid` | as `filter_matches_lists`: `is_valid(filter(F, S))` | `filter_agrees`, `fromList_valid` | T6 | 2026-11-28 | verified |
 | `last_matches_lists` | valid non-empty `S`: `last(S) =:= lists:last(elements(S))` | `last_agrees`, `last_refines`, `last_link`, `SkewList.toList_getLast?` | U1 | 2026-11-28 | verified |
 | `last_raises_like_lists` | valid `S`: `last(S)` and `lists:last(elements(S))` return or raise alike | as above | U1 | 2026-11-28 | verified |
+| `member_matches_lists` | valid `S`: `member(X, S) =:= lists:member(X, elements(S))` | `member_agrees`, `member_refines`, `member_link` (trusts Lynx's model of the `lists:member/2` BIF) | U2 | 2026-11-28 | verified |
 | `obs_samples_reachable` | `length(samples()) =:= 8`; puts the sample funs in the fun table | — | T3 | 2026-11-28 | verified |
 
 `ref_update/3` (trusted) first evaluates `lists:nth(N, L)`, then replaces
